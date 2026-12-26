@@ -25,18 +25,34 @@ pub struct Built {
 /// Returns the plugin file that `plugin` was written to, after its checks:
 /// `<namespace>.<package>.wasm` in `dist`.
 ///
-/// The namespace is the one in the metadata of `plugin`.
+/// The namespace is the one in the metadata of `plugin`. `owner` is the owner of the
+/// repository of the plugin on GitHub, when the build runs there. Its letters are compared in
+/// lower case, because a namespace has no upper-case letter.
 ///
 /// # Errors
 ///
-/// Returns the reason when the plugin does not pass a check, or when the file cannot be
-/// written. Nothing is written when a check does not pass.
+/// Returns the reason when the plugin does not pass a check, when `owner` is not the
+/// namespace, or when the file cannot be written. Nothing is written when a check does not
+/// pass.
 ///
 /// # Panics
 ///
 /// Panics when wasmtime cannot run on this machine.
-pub fn write_checked(plugin: &[u8], package: &str, dist: &Path) -> Result<Built, Failure> {
+pub fn write_checked(
+    plugin: &[u8],
+    package: &str,
+    dist: &Path,
+    owner: Option<&str>,
+) -> Result<Built, Failure> {
     let checked = check(plugin)?;
+    if let Some(owner) = owner.map(str::to_ascii_lowercase)
+        && owner != checked.namespace
+    {
+        return Err(Failure::Owner {
+            namespace: checked.namespace,
+            owner,
+        });
+    }
     let path = dist.join(format!("{}.{package}.wasm", checked.namespace));
     std::fs::create_dir_all(dist)
         .and_then(|()| std::fs::write(&path, plugin))
@@ -67,14 +83,20 @@ fn clean(dist: &Path) -> Result<(), Failure> {
 /// # Errors
 ///
 /// Returns the reason when a `.wasm` file cannot be removed, when the build fails, when the
-/// plugin does not pass a check, or when the file cannot be written.
+/// plugin does not pass a check, when `owner` is not the namespace, or when the file cannot
+/// be written. See [`write_checked`] for `owner`.
 ///
 /// # Panics
 ///
 /// Panics when wasmtime cannot run on this machine.
-pub fn build(manifest_dir: &Path, package: &str, dist: &Path) -> Result<Built, Failure> {
+pub fn build(
+    manifest_dir: &Path,
+    package: &str,
+    dist: &Path,
+    owner: Option<&str>,
+) -> Result<Built, Failure> {
     clean(dist)?;
-    write_checked(&component(manifest_dir)?, package, dist)
+    write_checked(&component(manifest_dir)?, package, dist, owner)
 }
 
 /// Returns the exit code of the build command for the package in `manifest_dir`.
@@ -87,7 +109,7 @@ pub fn build(manifest_dir: &Path, package: &str, dist: &Path) -> Result<Built, F
 /// Panics when wasmtime cannot run on this machine.
 pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
     let manifest_dir = Path::new(manifest_dir);
-    match build(manifest_dir, package, &manifest_dir.join("dist")) {
+    match build(manifest_dir, package, &manifest_dir.join("dist"), None) {
         Ok(Built { path, checked }) => {
             println!(
                 "Drew \"{}\" with {} sets of arguments. It refused {} of them with validation errors. Drew it with the defaults in {} frame sizes.",

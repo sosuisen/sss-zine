@@ -29,6 +29,13 @@ pub enum Failure {
         /// What the host answered.
         failure: DrawFailure,
     },
+    /// The namespace of the plugin is not the owner of its repository on GitHub.
+    Owner {
+        /// The namespace of the plugin.
+        namespace: String,
+        /// The owner of the repository, in lower case.
+        owner: String,
+    },
     /// The plugin file could not be written.
     Write(std::io::Error),
 }
@@ -170,6 +177,11 @@ impl fmt::Display for Failure {
                 frame,
                 failure,
             } => draw(formatter, arguments, *frame, failure),
+            Self::Owner { namespace, owner } => write!(
+                formatter,
+                "the namespace is `{namespace}`, but the owner of the repository on GitHub is \
+                 `{owner}`; write the owner as the `namespace` of `#[drawing_function(...)]`"
+            ),
             Self::Write(error) => write!(formatter, "the plugin file was not written: {error}"),
         }
     }

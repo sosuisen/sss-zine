@@ -34,7 +34,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_namespace_and_th
     let dist = scratch("built").join("dist");
     let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist).unwrap(, None);
+    let built = build(&sample(), "sample", &dist, None).unwrap();
 
     assert_eq!(built.path, dist.join("example.sample.wasm"));
     assert_eq!(built.checked.sets, 8);
@@ -104,8 +104,12 @@ fn a_package_that_is_no_plugin_stops_because_no_plugin_file_was_built() {
 fn a_plugin_that_fails_the_check_is_not_written() {
     let dist = scratch("unwritten").join("dist");
 
-    let written =
-        drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist, None);
+    let written = drawing_function_build::write_checked(
+        &crate::host_plugin("probe.wasm"),
+        "probe",
+        &dist,
+        None,
+    );
 
     assert!(matches!(written, Err(Failure::Draw { .. })));
     assert!(!dist.exists());
@@ -182,7 +186,7 @@ fn after_a_build_the_dist_folder_holds_no_wasm_file_but_the_plugin_file() {
     std::fs::write(dist.join("someone.sample.wasm"), "old").unwrap();
     let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist).unwrap(, None);
+    let built = build(&sample(), "sample", &dist, None).unwrap();
 
     let files: Vec<PathBuf> = std::fs::read_dir(&dist)
         .unwrap()
@@ -230,7 +234,7 @@ fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() 
     )
     .unwrap();
 
-    let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap(, None);
+    let built = build(&folder, "outer-plugin", &folder.join("dist"), None).unwrap();
 
     assert_eq!(built.path, folder.join("dist/example.outer-plugin.wasm"));
     assert_eq!(built.checked.name, "Sample \"見本\"");
@@ -277,7 +281,10 @@ fn an_owner_that_is_not_the_namespace_stops_the_writing_with_both_names() {
         "{failure:?}"
     );
     let message = failure.to_string();
-    assert!(message.contains("`example`") && message.contains("`someone`"), "{message}");
+    assert!(
+        message.contains("`example`") && message.contains("`someone`"),
+        "{message}"
+    );
     assert!(!dist.exists());
 }
 
@@ -290,6 +297,9 @@ fn an_owner_that_only_starts_like_the_namespace_does_not_pass() {
         let written =
             drawing_function_build::write_checked(sample_component(), "sample", &dist, Some(owner));
 
-        assert!(matches!(written, Err(Failure::Owner { .. })), "{owner}: {written:?}");
+        assert!(
+            matches!(written, Err(Failure::Owner { .. })),
+            "{owner}: {written:?}"
+        );
     }
 }
