@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use drawing_function_bundle::command;
 
@@ -100,4 +101,31 @@ fn an_unknown_command_and_a_wrong_number_of_arguments_give_the_usage() {
 
         assert!(reason.starts_with("usage:"), "{wrong:?}: {reason}");
     }
+}
+
+// コマンドのプログラムは、通ったら結果を標準出力に出して成功で終わり、通らなかったら理由を標準エラーに出して失敗で終わる。
+#[test]
+fn the_program_prints_the_output_and_succeeds_or_prints_the_reason_and_fails() {
+    let folder = scratch("command-program");
+    let list = list(&folder, LIST);
+    let program = env!("CARGO_BIN_EXE_drawing-function-bundle");
+
+    let passed = Command::new(program)
+        .args(["plan", &list])
+        .output()
+        .unwrap();
+    let failed = Command::new(program).output().unwrap();
+
+    assert!(passed.status.success());
+    assert_eq!(
+        String::from_utf8(passed.stdout).unwrap(),
+        "0\texample/probe\tv1\n"
+    );
+    assert!(!failed.status.success());
+    assert!(failed.stdout.is_empty());
+    assert!(
+        String::from_utf8(failed.stderr)
+            .unwrap()
+            .starts_with("error: usage:")
+    );
 }
