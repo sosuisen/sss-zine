@@ -22,3 +22,18 @@ fn an_empty_text_and_a_text_of_40_bytes_are_not_a_namespace() {
     assert!(!is_namespace(""));
     assert!(!is_namespace(&"a".repeat(40)));
 }
+
+// 大文字、「_」、「.」、ASCIIでない文字を含む文字は、名前空間でない。
+#[test]
+fn a_text_with_another_character_is_not_a_namespace() {
+    assert!(!is_namespace("Sosuisen"));
+    assert!(!is_namespace("sosuiseN"));
+    assert!(!is_namespace("so_suisen"));
+    assert!(!is_namespace("so.suisen"));
+    assert!(!is_namespace("so suisen"));
+    assert!(!is_namespace("so/suisen"));
+    assert!(!is_namespace("双"));
+    assert!(!is_namespace("a{"));
+    assert!(!is_namespace("a`"));
+    assert!(!is_namespace("a:"));
+}
