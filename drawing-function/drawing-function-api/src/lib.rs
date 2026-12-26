@@ -10,6 +10,7 @@ mod frame;
 mod image;
 pub mod limits;
 mod localized;
+mod namespace;
 mod svg;
 mod usage;
 
@@ -21,5 +22,6 @@ pub use field::{
 };
 pub use frame::FrameSize;
 pub use localized::{Localized, localized_text};
+pub use namespace::is_namespace;
 pub use svg::{CheckedSvg, SvgProblem, SvgSize, check_svg, check_svg_limits};
 pub use usage::{UsageProblem, check_usage};
