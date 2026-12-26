@@ -301,9 +301,9 @@ fn clicking_the_sheet_while_a_menu_is_open_only_closes_the_menu() {
     assert_selected(&runner, selected);
 }
 
-// 書き出しのメニューが開いているときに、台紙の上の選ばれていないオブジェクトをクリックすると、メニューが閉じるだけで、選択は変わらない。台紙のオブジェクトのない所をクリックしても、同じである。
+// 書き出しのメニューが開いているときに、台紙の上の選ばれていないオブジェクトをクリックすると、メニューが閉じるだけで、選択は変わらない。台紙のオブジェクトのない所と、台紙のまわりの表示の範囲をクリックしても、同じである。
 #[test]
-fn clicking_the_sheet_while_the_export_menu_is_open_only_closes_the_menu() {
+fn clicking_the_sheet_or_around_it_while_the_export_menu_is_open_only_closes_the_menu() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_two_images(&dir);
     let images = image_areas(&runner);
@@ -311,6 +311,7 @@ fn clicking_the_sheet_while_the_export_menu_is_open_only_closes_the_menu() {
     for place in [
         images[0].center(),
         (sheet.left + 200., sheet.bottom() - 20.),
+        (sheet.left / 2., sheet.center().1),
     ] {
         open_export_menu(&mut runner);
         assert!(is_export_menu_open(&runner));
