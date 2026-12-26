@@ -54,19 +54,28 @@ So the build takes the prebuilt Skia from the Releases of [sosuisen/skia-binarie
 `SKIA_BINARIES_URL` in `.cargo/config.toml` holds the address.
 
 That repository has files for three targets: Windows on x64, macOS on Apple silicon and Linux on x64.
-On another target, the build finds no file and compiles Skia from its source. That needs LLVM, Ninja and Python.
+Its README lists the sets of features that it has for each target.
+On another target, or with another set of features, the build finds no file and compiles Skia from its source. That needs LLVM, Ninja and Python.
+
+A variable `SKIA_BINARIES_URL` of your shell wins over the one in `.cargo/config.toml`.
+
+Cargo reads `.cargo/config.toml` only when you run it in this repository.
+An app in another folder that depends on `crates/sss-zine-render` must set `SKIA_BINARIES_URL` itself, to the same address.
+
+A git worktree under this folder also reads the `.cargo/config.toml` of this folder.
+So a worktree of a branch from before this change asks this address for files that it may not have. Rebase such a branch.
 
 Change the version of `freya-skia-safe` in these steps:
 
-1. In sosuisen/skia-binaries, run the `build` workflow with the new version. Wait until the Release of that version has six files.
+1. In sosuisen/skia-binaries, run the `build` workflow with the new version. Wait until the Release of that version has all its files.
 2. Change the version of `freya-skia-safe` in the `Cargo.toml` files.
 3. Change the version in `SKIA_BINARIES_URL` in `.cargo/config.toml`.
 
-If you skip step 1, the build compiles Skia from its source, and the CI fails because its runners do not have the tools.
+If you skip step 1 or step 3, the build finds no file and compiles Skia from its source. In the CI, that is slow and may fail.
 
 ## Windows on ARM64
 
-Freya's Skia has no prebuilt library for Windows on ARM64, so a native build compiles Skia from its source.
+There is no prebuilt Skia for Windows on ARM64, so a native build compiles Skia from its source.
 On such a machine, build and run the app with this script in PowerShell:
 
 ```

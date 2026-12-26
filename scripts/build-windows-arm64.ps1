@@ -3,7 +3,7 @@
 Builds sss-zine natively for Windows on ARM64 (aarch64-pc-windows-msvc).
 
 .DESCRIPTION
-Freya's Skia has no prebuilt library for Windows on ARM64, so the build of
+There is no prebuilt Skia for Windows on ARM64, so the build of
 freya-skia-bindings compiles Skia from its source. On Windows this fails with
 "GetFullPathNameA(...): The filename or extension is too long": ninja reads the
 paths of the Skia headers, which go from the target folder up to the Skia source
