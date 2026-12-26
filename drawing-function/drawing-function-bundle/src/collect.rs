@@ -64,7 +64,9 @@ fn check(plugin: &[u8], entry: &Entry) -> Result<String, Problem> {
 fn stem<'a>(name: &'a str, namespace: &str) -> Option<&'a str> {
     let stem = name.strip_suffix(".wasm")?;
     let rest = stem.strip_prefix(namespace)?.strip_prefix('.')?;
-    (!rest.is_empty()).then_some(stem)
+    let is_name_character =
+        |character: char| character.is_ascii_alphanumeric() || "_-".contains(character);
+    (!rest.is_empty() && rest.chars().all(is_name_character)).then_some(stem)
 }
 
 fn write(path: &Path, content: &[u8]) -> Result<(), Problem> {
@@ -81,14 +83,15 @@ fn write(path: &Path, content: &[u8]) -> Result<(), Problem> {
 /// in the host: it loads, its `usage` gives the plugin version of the entry, and its namespace
 /// is the owner of the repository in lower case.
 ///
-/// `bundle` is made empty first. A plugin file goes into the folder of its entry, and its
-/// license becomes `LICENSES/<file name without .wasm>-LICENSE`.
+/// `bundle` is removed first. A plugin file goes into the folder of its entry, and its
+/// license becomes `LICENSES/<file name without .wasm>-LICENSE`. After a problem, `bundle`
+/// is removed again.
 ///
 /// # Errors
 ///
-/// Returns the first problem: a download without just one `.wasm` file or without a license, a
+/// Returns the first problem: a download without just one `.wasm` file or without a license that has text, a
 /// plugin that does not pass a check, a plugin file that is not named
-/// `<namespace>.<name>.wasm`, two plugin files with the same name, or a file that cannot be
+/// `<namespace>.<name>.wasm`, two plugin files whose names differ at most in case, or a file that cannot be
 /// read or written.
 ///
 /// # Panics
@@ -99,17 +102,31 @@ pub fn collect(
     downloads: &Path,
     bundle: &Path,
 ) -> Result<Vec<PathBuf>, Problem> {
-    match std::fs::remove_dir_all(bundle) {
-        Err(error) if error.kind() != ErrorKind::NotFound => return Err(io(&error, bundle)),
-        _ => {}
+    remove(bundle)?;
+    let files = lay_out(entries, downloads, bundle);
+    if files.is_err() {
+        remove(bundle)?;
     }
+    files
+}
+
+fn remove(bundle: &Path) -> Result<(), Problem> {
+    match std::fs::remove_dir_all(bundle) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(io(&error, bundle)),
+        _ => Ok(()),
+    }
+}
+
+fn lay_out(entries: &[Entry], downloads: &Path, bundle: &Path) -> Result<Vec<PathBuf>, Problem> {
     let mut names = HashSet::new();
     let mut files = Vec::new();
     for (number, entry) in entries.iter().enumerate() {
         let download = downloads.join(number.to_string());
         let source = plugin_file(&download, entry)?;
         let license = std::fs::read(download.join(LICENSE))
-            .map_err(|_| Problem::License(entry.repository.clone()))?;
+            .ok()
+            .filter(|license| !license.trim_ascii().is_empty())
+            .ok_or_else(|| Problem::License(entry.repository.clone()))?;
         let plugin = std::fs::read(&source).map_err(|error| io(&error, &source))?;
         let namespace = check(&plugin, entry)?;
         let name = source
@@ -117,7 +134,7 @@ pub fn collect(
             .and_then(OsStr::to_str)
             .unwrap_or_default();
         let stem = stem(name, &namespace).ok_or_else(|| Problem::FileName(name.to_string()))?;
-        if !names.insert(name.to_string()) {
+        if !names.insert(name.to_ascii_lowercase()) {
             return Err(Problem::Twice(name.to_string()));
         }
         let file = bundle
