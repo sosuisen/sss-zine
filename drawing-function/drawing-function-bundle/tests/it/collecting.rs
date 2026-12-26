@@ -233,7 +233,7 @@ fn a_plugin_whose_namespace_is_not_the_owner_of_its_repository_is_not_collected(
     );
 }
 
-// ファイルの名前が「名前空間.名前.wasm」の形でないプラグインは、集めない。
+// ファイルの名前が「名前空間.名前.wasm」の形でないプラグインは、集めない。名前は、英数字、「_」、「-」でできている。
 #[test]
 fn a_plugin_file_that_is_not_named_by_its_namespace_is_not_collected() {
     for (number, file) in [
@@ -241,6 +241,8 @@ fn a_plugin_file_that_is_not_named_by_its_namespace_is_not_collected() {
         "someone.probe.wasm",
         "example..wasm",
         "example.wasm",
+        "example.a.b.wasm",
+        "example.a b.wasm",
     ]
     .into_iter()
     .enumerate()
@@ -271,6 +273,54 @@ fn two_plugins_with_the_same_file_name_are_not_collected_even_in_two_folders() {
         ]),
         Err(Problem::Twice("example.probe.wasm".to_string()))
     );
+}
+
+// 大文字と小文字だけが違うファイルの名前のプラグインが2つあるときも、集めない。WindowsとmacOSでは、展開すると重なる。
+#[test]
+fn two_plugins_whose_file_names_differ_only_in_case_are_not_collected() {
+    let scene = Scene::new("twice-in-case");
+    scene
+        .download(0, "example.probe.wasm", "license")
+        .download(1, "example.Probe.wasm", "license");
+
+    assert_eq!(
+        scene.collect(&[
+            entry("example/probe", 1, None),
+            entry("example/Probe", 1, Some("shapes")),
+        ]),
+        Err(Problem::Twice("example.Probe.wasm".to_string()))
+    );
+}
+
+// 空のライセンスのファイルを持つプラグインは、集めない。空白だけのファイルも、空である。
+#[test]
+fn a_plugin_with_an_empty_license_file_is_not_collected() {
+    for (number, license) in ["", " \n\t\n"].into_iter().enumerate() {
+        let scene = Scene::new(&format!("empty-license-{number}"));
+        scene.download(0, "example.probe.wasm", license);
+
+        assert_eq!(
+            scene.collect(&[entry("example/probe", 1, None)]),
+            Err(Problem::License("example/probe".to_string()))
+        );
+    }
+}
+
+// 1つでも確かめに通らないと、置き場所には何も残らない。先に通ったプラグインのファイルも消される。
+#[test]
+fn nothing_stays_in_the_bundle_when_one_plugin_fails() {
+    let scene = Scene::new("one-fails");
+    scene
+        .download(0, "example.probe.wasm", "license")
+        .download(1, "example.star.wasm", "license");
+
+    let files = scene.collect(&[
+        entry("example/probe", 1, None),
+        entry("someone/star", 1, None),
+    ]);
+
+    assert!(matches!(files, Err(Problem::Namespace { .. })));
+    assert!(!scene.bundle.exists());
 }
 
 // 問題の文は、どのプラグイン、どのファイル、どの値が決まりに合わないかを持つ。
