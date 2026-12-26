@@ -683,9 +683,9 @@ impl Model {
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
-            Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
+            Event::ExportDrawn { path, bytes } => return self.write_export(path, bytes),
             Event::ThumbnailDrawn { path, png } => return self.thumbnail_drawn(&path, png),
-            Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
+            Event::ExportFileWritten { succeeded, .. } => self.export_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
@@ -1095,13 +1095,13 @@ impl Model {
         })]
     }
 
-    fn write_png(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
+    fn write_export(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
-            "contract: SheetPngDrawn must not arrive before the sheet is made"
+            "contract: ExportDrawn must not arrive before the sheet is made"
         );
         match bytes {
-            Some(bytes) => vec![Effect::File(FileEffect::WritePngFile { path, bytes })],
+            Some(bytes) => vec![Effect::File(FileEffect::WriteExportFile { path, bytes })],
             None => {
                 self.has_export_failed = true;
                 Vec::new()
@@ -1109,10 +1109,10 @@ impl Model {
         }
     }
 
-    fn png_file_written(&mut self, succeeded: bool) {
+    fn export_file_written(&mut self, succeeded: bool) {
         assert!(
             self.sheet.is_some(),
-            "contract: PngFileWritten must not arrive before the sheet is made"
+            "contract: ExportFileWritten must not arrive before the sheet is made"
         );
         self.has_export_failed = !succeeded;
     }

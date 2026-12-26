@@ -365,7 +365,7 @@ fn drawn_png_is_written_by_the_infra() {
 
     let effects = dispatcher.dispatch(
         &mut store,
-        Event::SheetPngDrawn {
+        Event::ExportDrawn {
             path: path.clone(),
             bytes: Some(vec![1, 2, 3]),
         },
@@ -385,7 +385,7 @@ fn failed_write_of_the_png_file_goes_back_to_the_model() {
 
     let effects = dispatcher.dispatch(
         &mut store,
-        Event::SheetPngDrawn {
+        Event::ExportDrawn {
             path: path.clone(),
             bytes: Some(vec![1, 2, 3]),
         },

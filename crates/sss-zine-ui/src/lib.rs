@@ -489,7 +489,7 @@ fn run_screen_effects(
                     store,
                     dispatcher,
                     dialogs,
-                    ModelEvent::SheetPngDrawn { path, bytes },
+                    ModelEvent::ExportDrawn { path, bytes },
                 );
             }
         }

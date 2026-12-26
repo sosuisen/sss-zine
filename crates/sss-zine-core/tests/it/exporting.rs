@@ -20,14 +20,14 @@ fn export_to(model: &mut Model, path: &str) -> (Sheet, PathBuf) {
 }
 
 fn drawn(model: &mut Model, bytes: Option<Vec<u8>>) -> Vec<Effect> {
-    model.handle(Event::SheetPngDrawn {
+    model.handle(Event::ExportDrawn {
         path: PathBuf::from("sample.png"),
         bytes,
     })
 }
 
 fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
-    model.handle(Event::PngFileWritten {
+    model.handle(Event::ExportFileWritten {
         path: PathBuf::from("sample.png"),
         succeeded,
     })
@@ -148,7 +148,7 @@ fn drawn_png_returns_the_effect_that_writes_it() {
 
         assert_eq!(
             effects,
-            [Effect::File(FileEffect::WritePngFile {
+            [Effect::File(FileEffect::WriteExportFile {
                 path: PathBuf::from("sample.png"),
                 bytes: vec![1, 2, 3],
             })],
@@ -267,13 +267,13 @@ fn export_cancelled_event_panics_before_the_sheet_is_made() {
 // 台紙が作られる前に台紙を描いた結果が届くと、panicする。
 #[test]
 #[should_panic]
-fn sheet_png_drawn_event_panics_before_the_sheet_is_made() {
+fn export_drawn_event_panics_before_the_sheet_is_made() {
     drawn(&mut Model::new(None), Some(vec![1, 2, 3]));
 }
 
 // 台紙が作られる前にPNGのファイルを書いた結果が届くと、panicする。
 #[test]
 #[should_panic]
-fn png_file_written_event_panics_before_the_sheet_is_made() {
+fn export_file_written_event_panics_before_the_sheet_is_made() {
     written(&mut Model::new(None), true);
 }

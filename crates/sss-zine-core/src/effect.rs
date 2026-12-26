@@ -73,7 +73,7 @@ pub enum ScreenEffect {
     /// The image shows the color of the sheet, the background image and the objects in the
     /// stacking order.
     /// The parts of the objects outside the sheet are cut.
-    /// The screen answers with [`Event::SheetPngDrawn`](crate::Event::SheetPngDrawn).
+    /// The screen answers with [`Event::ExportDrawn`](crate::Event::ExportDrawn).
     DrawSheetPng {
         /// The sheet to draw.
         sheet: Sheet,
@@ -129,8 +129,8 @@ pub enum FileEffect {
         bytes: Vec<u8>,
     },
     /// Write the PNG file of the sheet, and answer with
-    /// [`Event::PngFileWritten`](crate::Event::PngFileWritten).
-    WritePngFile {
+    /// [`Event::ExportFileWritten`](crate::Event::ExportFileWritten).
+    WriteExportFile {
         /// The file to write.
         path: PathBuf,
         /// The whole content of the file.

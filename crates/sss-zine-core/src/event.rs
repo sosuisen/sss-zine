@@ -458,21 +458,21 @@ pub enum Event {
     /// was drawn, or could not be drawn.
     ///
     /// The model asks to write the image with
-    /// [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile).
+    /// [`FileEffect::WriteExportFile`](crate::FileEffect::WriteExportFile).
     /// The model keeps a failure until the next thing that the artist does.
     /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
-    SheetPngDrawn {
+    ExportDrawn {
         /// The file that the image is for.
         path: PathBuf,
         /// The PNG image. [`None`] when the sheet could not be drawn.
         bytes: Option<Vec<u8>>,
     },
-    /// The file that [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile) named was
+    /// The file that [`FileEffect::WriteExportFile`](crate::FileEffect::WriteExportFile) named was
     /// written, or could not be written.
     ///
     /// The model keeps a failure until the next thing that the artist does.
     /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
-    PngFileWritten {
+    ExportFileWritten {
         /// The file.
         path: PathBuf,
         /// Whether the file was written.

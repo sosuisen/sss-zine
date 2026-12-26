@@ -247,14 +247,14 @@ fn written_save_file_leaves_no_other_file() {
 }
 
 fn write_png_file(dir: &TempDir, path: &Path, bytes: &[u8]) -> Option<Event> {
-    Infra::new(dir.path()).run(FileEffect::WritePngFile {
+    Infra::new(dir.path()).run(FileEffect::WriteExportFile {
         path: path.to_path_buf(),
         bytes: bytes.to_vec(),
     })
 }
 
-fn png_file_written(path: &Path, succeeded: bool) -> Option<Event> {
-    Some(Event::PngFileWritten {
+fn export_file_written(path: &Path, succeeded: bool) -> Option<Event> {
+    Some(Event::ExportFileWritten {
         path: path.to_path_buf(),
         succeeded,
     })
@@ -270,7 +270,7 @@ fn png_file_is_written_and_answered_as_written() {
 
     assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
     assert_eq!(file_names(&dir), ["sample.png"]);
-    assert_eq!(answer, png_file_written(&path, true));
+    assert_eq!(answer, export_file_written(&path, true));
 }
 
 // すでにあるPNGのファイルは、新しい中身に置き換わる。フォルダーに、ほかのファイルは残らない。
@@ -284,7 +284,7 @@ fn png_file_replaces_the_file_that_is_already_there() {
 
     assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
     assert_eq!(file_names(&dir), ["sample.png"]);
-    assert_eq!(answer, png_file_written(&path, true));
+    assert_eq!(answer, export_file_written(&path, true));
 }
 
 // PNGのファイルを書けなかったときは、書けなかったことが、同じパスと一緒に、イベントで返る。フォルダーのない場所で確かめる。フォルダーは作られない。
@@ -296,7 +296,7 @@ fn png_file_that_cannot_be_written_is_answered_as_failed() {
     let answer = write_png_file(&dir, &path, &[1, 2, 3]);
 
     assert!(!dir.path().join("missing").exists());
-    assert_eq!(answer, png_file_written(&path, false));
+    assert_eq!(answer, export_file_written(&path, false));
 }
 
 // PNGのファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。Windowsでは書き込みを禁じたファイルで、ほかのOSでは書き込みを禁じたフォルダーで確かめる。ほかのOSでは、書き込みを禁じたファイルも置き換えられるためである。フォルダーに、ほかのファイルは残らない。
@@ -312,7 +312,7 @@ fn png_file_that_is_already_there_keeps_its_content_when_the_write_fails() {
     forbid_writing(&path, false);
     assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
     assert_eq!(file_names(&dir), ["sample.png"]);
-    assert_eq!(answer, png_file_written(&path, false));
+    assert_eq!(answer, export_file_written(&path, false));
 }
 
 fn read_save_file(path: &Path, max_size: u64) -> Option<Event> {

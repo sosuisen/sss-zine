@@ -119,8 +119,8 @@ impl Model {
             | Event::ExportPressed
             | Event::ExportPathChosen(_)
             | Event::ExportCancelled
-            | Event::SheetPngDrawn { .. }
-            | Event::PngFileWritten { .. }
+            | Event::ExportDrawn { .. }
+            | Event::ExportFileWritten { .. }
             | Event::KeepsRatioChosen(_)
             | Event::ShowsStartScreenChosen(_)
             | Event::LanguageChosen(_)
