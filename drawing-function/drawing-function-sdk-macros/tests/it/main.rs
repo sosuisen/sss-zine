@@ -43,6 +43,20 @@ fn the_struct_needs_one_attribute_with_a_string_name_and_a_plugin_version_and_no
     ]);
 }
 
+// 属性には、文字列の名前空間が要る。名前空間は、小文字、数字、「-」でできた1文字から39文字の文字で、「-」で始まらず、「-」で終わらない。
+#[test]
+fn the_struct_needs_a_namespace_that_follows_the_rule_of_the_api() {
+    fail(&[
+        "function_without_a_namespace",
+        "function_namespace_not_a_string",
+        "function_namespace_empty",
+        "function_namespace_in_upper_case",
+        "function_namespace_too_long",
+        "function_namespace_with_a_hyphen_at_its_start",
+        "function_namespace_with_a_hyphen_at_its_end",
+    ]);
+}
+
 // 描画関数の名前は空でなく、名前と解説は1024バイトまでである。プラグインバージョンは1以上の整数である。
 #[test]
 fn the_name_and_the_description_and_the_plugin_version_follow_the_rules_of_the_api() {
