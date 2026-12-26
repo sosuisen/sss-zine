@@ -12,7 +12,7 @@
 # The job `release` makes the Release only when all four jobs pass.
 #
 # A pull request that changes this workflow, a script, a packaging file, an icon, the list of the default
-# drawing functions or the crate that checks them also starts it.
+# drawing functions or a crate that checks them also starts it.
 # This is a trial. The jobs build the packages with the version 0.0.1 and keep them as artifacts of the run.
 # They do not run the tests, because the CI runs them. No Release is made.
 #
@@ -34,6 +34,8 @@ on:
       - .gitattributes
       - default-drawing-functions.json
       - drawing-function/drawing-function-bundle/**
+      - drawing-function/drawing-function-host/**
+      - drawing-function/drawing-function-api/**
 
 permissions:
   contents: read

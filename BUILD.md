@@ -162,16 +162,21 @@ So the package needs the Ubuntu version that built it, or a newer one.
 
 `scripts/package-drawing-functions.sh` needs the [GitHub CLI](https://cli.github.com/) and `zip`. It does these steps:
 
-1. It takes the `.wasm` file of each Release, and the `LICENSE` file of the repository at the tag of the Release.
+1. It removes the zip file of an earlier run.
+   Then it takes the `.wasm` file of each Release, and the `LICENSE` file of the repository at the tag of the Release.
    It tries a download 5 times, because a push to a plugin repository deletes its Release and makes it again.
 2. It checks each plugin with the crate `drawing-function-bundle`.
    The host must load the plugin. The `usage` of the plugin must give the plugin version of the list.
    The namespace of the plugin must be the owner of the repository, in lower case.
 3. It puts each plugin file into its folder, and each license into `LICENSES/<namespace>.<name>-LICENSE`.
-   Two plugin files with the same name are refused, also in two folders.
+   Two plugin files whose names differ at most in case are refused, also in two folders.
 
 When a step fails, the script makes no zip file.
 To add a plugin or to take a newer plugin version, change the list.
+
+A plugin version names a Release, not a commit.
+A push to a plugin repository makes the Release of the same plugin version again.
+So a later release of sss-zine can hold another plugin file, although the list did not change.
 
 ## Release
 
@@ -207,7 +212,7 @@ The runner for Linux is `ubuntu-latest`, so the deb file needs that Ubuntu versi
 The runner for macOS has an Apple CPU, so the zip file is for a Mac with an Apple CPU.
 
 A pull request that changes a file of the packages also starts the workflow.
-These files are the workflow, the files in `scripts/`, `packaging/` and `images/`, the two `Cargo.toml` files of the app, `.gitattributes`, `default-drawing-functions.json`, and the files of the crate `drawing-function-bundle`.
+These files are the workflow, the files in `scripts/`, `packaging/` and `images/`, the two `Cargo.toml` files of the app, `.gitattributes`, `default-drawing-functions.json`, and the files of the crates `drawing-function-bundle`, `drawing-function-host` and `drawing-function-api`.
 This is a trial: it builds and checks the packages with the version `0.0.1`, builds `drawing-functions.zip`, and makes no Release.
 The packages of a trial are in the artifacts of the run.
 

@@ -12,6 +12,8 @@
 # drawing-function-bundle checks each plugin in the host and lays out the files of the zip file:
 #   <folder>/<namespace>.<name>.wasm
 #   LICENSES/<namespace>.<name>-LICENSE
+#
+# The zip file of an earlier run is removed first. When a step fails, there is no zip file.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,14 +26,20 @@ wait=30
 
 cargo build --release -p drawing-function-bundle
 tool=$release/drawing-function-bundle
+zip=$(cd "$release" && pwd)/drawing-functions.zip
+rm -f "$zip"
 
 # A new folder each time, so that no file of an earlier run is taken.
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 downloads=$work/downloads
 bundle=$work/bundle
 
+# Each try starts with an empty folder, so that no file of a failed try is taken.
 download() {
-    gh release download "$2" --repo "$1" --pattern '*.wasm' --dir "$3" --clobber \
+    rm -rf "$3"
+    mkdir -p "$3"
+    gh release download "$2" --repo "$1" --pattern '*.wasm' --dir "$3" \
         && gh api "repos/$1/contents/LICENSE?ref=$2" -H 'Accept: application/vnd.github.raw' > "$3/LICENSE"
 }
 
@@ -49,10 +57,6 @@ while IFS="$(printf '\t')" read -r number repository tag; do
     done
 done < "$work/plan.txt"
 
-"$tool" collect "$list" "$downloads" "$bundle"
+"$tool" collect "$list" "$downloads" "$bundle" > /dev/null
 
-zip=$(cd "$release" && pwd)/drawing-functions.zip
-rm -f "$zip"
-mkdir -p "$bundle"
-(cd "$bundle" && zip -q -r -X "$zip" .)
-unzip -l "$zip"
+(cd "$bundle" && zip -r -X "$zip" .)
