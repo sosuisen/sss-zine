@@ -78,6 +78,58 @@ fn folder_with_the_file_name_of_the_plugin_does_not_match() {
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
 }
 
+// 名前空間のないファイル名を持つ描画オブジェクトは、同じファイル名のプラグインがないとき、名前空間を外すと同じファイル名になるプラグインを使う。
+#[test]
+fn drawing_without_a_namespace_finds_the_plugin_that_has_one() {
+    let mut model = model_with_functions_at(&["circle.wasm", "shapes/example.star.wasm"]);
+
+    let effects = click_opened_drawing(&mut model, "star.wasm");
+
+    assert_eq!(effects, usage_of("shapes/example.star.wasm"));
+}
+
+// 同じファイル名のプラグインがあるときは、名前空間つきのプラグインが一覧で先に並んでいても、同じファイル名のほうを使う。
+#[test]
+fn plugin_with_the_same_file_name_wins_over_one_with_a_namespace() {
+    let mut model = model_with_functions_at(&["a/example.star.wasm", "b/star.wasm"]);
+
+    let effects = click_opened_drawing(&mut model, "star.wasm");
+
+    assert_eq!(effects, usage_of("b/star.wasm"));
+}
+
+// 名前空間を外すと同じファイル名になるプラグインが2つあるときは、一覧で先に並ぶものを使う。
+#[test]
+fn first_listed_plugin_with_a_namespace_is_used_when_two_fit() {
+    let mut model = model_with_functions_at(&["a/someone.star.wasm", "b/example.star.wasm"]);
+
+    let effects = click_opened_drawing(&mut model, "star.wasm");
+
+    assert_eq!(effects, usage_of("a/someone.star.wasm"));
+}
+
+// ファイル名の先頭が名前空間の形でないプラグインと、名前の後ろだけが同じプラグインは、使わない。名前空間つきのファイル名を持つ描画オブジェクトは、名前空間のないプラグインも、別の名前空間のプラグインも使わない。
+#[test]
+fn only_a_namespace_before_the_whole_file_name_is_taken_off() {
+    for (place, plugin) in [
+        ("Example.star.wasm", "star.wasm"),
+        ("-example.star.wasm", "star.wasm"),
+        (".star.wasm", "star.wasm"),
+        ("examplestar.wasm", "star.wasm"),
+        ("example.big-star.wasm", "star.wasm"),
+        ("example.star.wasm", "tar.wasm"),
+        ("star.wasm", "example.star.wasm"),
+        ("someone.star.wasm", "example.star.wasm"),
+    ] {
+        let mut model = model_with_functions_at(&[place]);
+
+        let effects = click_opened_drawing(&mut model, plugin);
+
+        assert_eq!(effects, [], "{place} for {plugin}");
+        assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
+    }
+}
+
 // 同じファイル名のプラグインが2つあるとき、メニューで後ろに並ぶほうを選んで追加しても、描画オブジェクトはファイル名だけを持つ。そのため、値を変えたときの`draw`は、一覧で先に並ぶプラグインの場所で呼ぶ。
 #[test]
 fn drawing_added_from_the_second_of_two_plugins_is_drawn_again_by_the_first() {
