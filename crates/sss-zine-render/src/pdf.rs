@@ -55,9 +55,8 @@ impl fmt::Debug for RenderedPdf {
 /// Returns the PDF of a sheet. The PDF has one page (ADR 025).
 ///
 /// The page has the size of the sheet on paper: the pixels of the sheet at the dots per inch
-/// that [`SheetSize::dpi`](sss_zine_document::SheetSize::dpi) returns. What a PDF cannot
-/// hold as vectors, such as the blur of a text shadow, is a picture with one pixel for each
-/// pixel of the sheet.
+/// that [`SheetSize::dpi`](sss_zine_document::SheetSize::dpi) returns. The blur of a text
+/// shadow is a picture with one pixel for each pixel of the sheet.
 ///
 /// The sheet is drawn as [`draw_sheet`](crate::draw_sheet) draws it, with one difference: a
 /// heavy drawing object is drawn without a bitmap, so it is made of vectors like a light one.
@@ -65,11 +64,13 @@ impl fmt::Debug for RenderedPdf {
 /// the pixels of its file. A text in a font that this machine does not have is drawn with the
 /// default font, and [`RenderedPdf::missing_fonts`] names the font.
 ///
-/// The PDF holds no date and no title, so the same sheet gives the same bytes.
+/// The PDF holds no date and no title. The same sheet gives the same bytes when nothing else
+/// draws a text with the same font at that moment.
 ///
 /// It can be called on any thread. Calls at the same time make their PDFs one after another,
-/// because Skia does not write the same characters when two PDFs with one font are made
-/// together. It makes its own [`Resources`], and drops it after the drawing is finished.
+/// because Skia may write another Unicode value for a character when two PDFs with one font
+/// are made together. It makes its own [`Resources`], and drops it after the drawing is
+/// finished.
 #[must_use]
 pub fn render_sheet_pdf(sheet: &Sheet) -> RenderedPdf {
     let _one_at_a_time = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);

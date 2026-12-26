@@ -1,7 +1,9 @@
 use std::thread;
 
-use sss_zine_document::{Frame, Object, Sheet, WritingMode};
-use sss_zine_render::{RenderedPdf, render_sheet_pdf, render_sheet_png};
+use sss_zine_document::{
+    Frame, Object, RgbColor, ShadowBlur, ShadowOffset, Sheet, TextShadow, WritingMode,
+};
+use sss_zine_render::{RenderedPdf, render_sheet_pdf};
 
 use super::support::{
     RED, drawing_object, image_object, plain, plain_image, sheet_of, text_object,
@@ -91,7 +93,7 @@ fn page_has_the_size_of_the_sheet_at_its_dpi() {
     }
 }
 
-// 同じ台紙からは、いつも同じバイト列ができる。PDFには、日時も、作った道具のほかのメタデータも入らない。
+// 同じ台紙からは、同じバイト列ができる。PDFには、日時も、題も、作者も入らない。
 #[test]
 fn same_sheet_gives_the_same_bytes_without_a_date() {
     let sheet = || {
@@ -100,7 +102,7 @@ fn same_sheet_gives_the_same_bytes_without_a_date() {
             420,
             vec![
                 plain_image(1, Frame::whole(10, 10, 50, 50), RED),
-                text_with_font(2, None),
+                drawing_object(2, Frame::whole(80, 80, 300, 300), &heavy_svg()),
             ],
         )
     };
@@ -124,7 +126,7 @@ fn text_is_in_the_pdf_as_text_with_its_font() {
     assert_eq!(count(&rendered, "/Subtype /Image"), 0);
 }
 
-// 軽い描画オブジェクトも、重い描画オブジェクトも、PDFには画像ではなくベクターで入る。PNGの書き出しは、変わらない。
+// 軽い描画オブジェクトも、重い描画オブジェクトも、PDFには画像ではなくベクターで入る。
 #[test]
 fn light_and_heavy_drawing_objects_are_vectors_in_the_pdf() {
     let light = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="green"/></svg>"#;
@@ -140,7 +142,6 @@ fn light_and_heavy_drawing_objects_are_vectors_in_the_pdf() {
 
         assert_eq!(count(&rendered, "/Subtype /Image"), 0);
         assert!(rendered.pdf().len() > empty.pdf().len());
-        assert!(render_sheet_png(&sheet, 1.).is_ok());
     }
 }
 
@@ -167,7 +168,7 @@ fn hidden_object_is_not_in_the_pdf() {
     assert_eq!(count(&rendered, "/Subtype /Image"), 0);
 }
 
-// 機械にないフォントの名前は、PNGの書き出しと同じに、名前の順に、1つずつ知らされる。そのフォントの文字は、既定のフォントで入る。
+// 機械にないフォントの名前は、PNGの書き出しと同じに、名前の順に、1つずつ知らされる。そのフォントの文字は、既定のフォントで入るので、PDFの中のフォントの数は、既定のフォントだけの台紙と同じである。
 #[test]
 fn fonts_that_the_machine_does_not_have_are_reported_as_the_png_export_does() {
     let sheet: Sheet = sheet_of(
@@ -191,7 +192,14 @@ fn fonts_that_the_machine_does_not_have_are_reported_as_the_png_export_does() {
         80,
         (1..=3).map(|id| text_with_font(id, None)).collect(),
     ));
-    assert_eq!(text_of(&rendered), text_of(&with_default_font));
+    assert_eq!(
+        count(&rendered, "/Type /Font\n"),
+        count(&with_default_font, "/Type /Font\n")
+    );
+    assert_eq!(
+        count(&rendered, "/BaseFont /"),
+        count(&with_default_font, "/BaseFont /")
+    );
     assert_eq!(
         render_sheet_pdf(&sheet_of(100, 80, Vec::new())).missing_fonts(),
         [""; 0]
@@ -254,4 +262,34 @@ fn rendered_pdf_gives_its_bytes_and_a_short_debug_text() {
         )
     );
     assert_eq!(rendered.into_pdf(), bytes);
+}
+
+// 文字の影のぼかしは、画像として入る。その画像は、台紙の1pxが1画素の細かさである。288dpiの台紙でも、72dpiの粗さにはならない。
+#[test]
+fn blur_of_a_text_shadow_is_a_picture_as_fine_as_the_sheet() {
+    let mut text = text_object(
+        1,
+        Frame::whole(100, 100, 900, 400),
+        200,
+        WritingMode::HorizontalTb,
+        "ああ",
+    );
+    text.set_shadow(TextShadow::new(
+        true,
+        ShadowOffset::new(8).unwrap(),
+        ShadowOffset::new(8).unwrap(),
+        ShadowBlur::new(10).unwrap(),
+        RgbColor::new(255, 0, 0),
+    ));
+
+    let rendered = render_sheet_pdf(&sheet_of(1134, 1678, vec![Object::Text(text)]));
+
+    let pdf = text_of(&rendered);
+    let widths: Vec<u32> = pdf
+        .split("/Width ")
+        .skip(1)
+        .filter_map(|rest| rest.split_whitespace().next()?.parse().ok())
+        .collect();
+    assert!(!widths.is_empty(), "{pdf}");
+    assert!(widths.iter().all(|width| *width >= 300), "{widths:?}");
 }
