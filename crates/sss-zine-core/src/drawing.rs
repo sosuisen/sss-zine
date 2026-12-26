@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    Argument, Field, Localized, SvgSize, ValidationError, Value, localized_text,
+    Argument, Field, Localized, SvgSize, ValidationError, Value, is_namespace, localized_text,
 };
 use sss_zine_document::ObjectId;
 
@@ -41,6 +41,17 @@ impl DrawingFunction {
     #[must_use]
     pub fn file_name(&self) -> &str {
         self.plugin.rsplit('/').next().unwrap_or(&self.plugin)
+    }
+
+    /// Returns the file name of the plugin without its namespace and the `.` after it.
+    ///
+    /// It is [`None`] when the file name does not start with a namespace and a `.`, and when
+    /// the rest is not a name without a `.` and then `.wasm`.
+    #[must_use]
+    pub fn file_name_without_namespace(&self) -> Option<&str> {
+        let (namespace, rest) = self.file_name().split_once('.')?;
+        let name = rest.strip_suffix(".wasm")?;
+        (is_namespace(namespace) && !name.is_empty() && !name.contains('.')).then_some(rest)
     }
 
     /// Returns the description in the language `language`, picked by [`localized_text`].

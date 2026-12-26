@@ -8,8 +8,9 @@ use crate::{BlendMode, ObjectId, Opacity, Rotation, frame::Frame};
 /// A drawing on the sheet: the SVG that a drawing function returned (ADR 012).
 ///
 /// The app makes it when the artist chooses a drawing function.
-/// The plugin and the plugin version never change. The arguments and the SVG change together,
-/// each time that `draw` succeeds.
+/// The plugin version never changes. The plugin changes only through
+/// [`set_plugin`](Self::set_plugin). The arguments and the SVG change together, each time
+/// that `draw` succeeds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawingObject {
     pub(crate) id: ObjectId,
@@ -65,6 +66,11 @@ impl DrawingObject {
     /// Returns the file name of the plugin, without its folders.
     pub fn plugin(&self) -> &str {
         &self.plugin
+    }
+
+    /// Sets the file name of the plugin. The folders of `plugin` are left out.
+    pub fn set_plugin(&mut self, plugin: &str) {
+        plugin_file_name(plugin).clone_into(&mut self.plugin);
     }
 
     /// Returns the plugin version that draws the drawing.

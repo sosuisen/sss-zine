@@ -113,6 +113,7 @@ images/
 - 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`と`flip_horizontal`と`flip_vertical`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
 - `plugin`、`plugin_version`、`arguments`は、描画オブジェクトだけが持つ。`file`は、画像と描画オブジェクトが持つ。描画オブジェクトは、`name`を持たない。
 - アプリは、`plugin`のファイル名と同じファイル名のプラグインを、`drawing-functions`のフォルダーとそのサブフォルダーから探す。同じファイル名のプラグインが2つ以上あるときは、相対パスの文字の順で先のものを使う。
+  - 同じファイル名のプラグインがないときは、名前空間と`.`を外すと同じファイル名になるプラグインを使う（例: `star.wasm`には`sosuisen.star.wasm`）。外した残りは、`.`のない名前と`.wasm`に限る。このとき、アプリは、描画オブジェクトの`plugin`を、見つかったプラグインのファイル名に変える。次の保存で、その名前が書かれる（ADR 024の追記）。
 - 描画オブジェクトの`file`は、`draw`が返したSVGのファイルの、zipの中での名前である。
 - 描画オブジェクトの`width`と`height`は、枠の大きさである。SVGの大きさと違ってよい。
 - `font_family`がないときは、`null`と同じに扱う。

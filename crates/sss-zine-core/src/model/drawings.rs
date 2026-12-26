@@ -310,8 +310,8 @@ impl SelectedDrawing<'_> {
     /// Panics when no field has the name of [`DrawingSelectedEvent::ValueChanged`], and when
     /// its value does not fit the field.
     /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
-    /// Panics when the inputs are shown and no plugin of
-    /// [`Model::drawing_functions`] has the file name of the plugin of the drawing.
+    /// Panics when the inputs are shown and [`Model::drawing_function_of`] finds no plugin
+    /// for the drawing.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
         let id = self.id;
         self.model.record(event.writing(id), |model| {

@@ -85,3 +85,20 @@ fn new_drawing_keeps_only_the_file_name_of_the_plugin() {
 
     assert_eq!(drawing.plugin(), "star.wasm");
 }
+
+// 描画オブジェクトのプラグインのファイル名は、変えられる。フォルダーのパスがあるときは、ファイル名だけを持つ。
+#[test]
+fn plugin_of_a_drawing_can_be_set_and_keeps_only_the_file_name() {
+    let mut drawing = DrawingObject::new(
+        ObjectId::new(1),
+        "star.wasm".to_owned(),
+        1,
+        Vec::new(),
+        svg(20, 10),
+        Frame::whole(0, 0, 20, 10),
+    );
+
+    drawing.set_plugin("shapes/example.star.wasm");
+
+    assert_eq!(drawing.plugin(), "example.star.wasm");
+}
