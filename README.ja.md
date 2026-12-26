@@ -23,6 +23,17 @@ sss-zineもそうした系譜の端っこに連なっていると思います。
 
 チェックのついた機能は実装済みです。
 
+## 既定の描画関数
+
+入れたばかりのsss-zineには、描画関数がありません。既定の描画関数は、リリースごとの`drawing-functions.zip`にあります。
+
+1. [Releases](https://github.com/sosuisen/sss-zine/releases)から、`drawing-functions.zip`をダウンロードします。
+2. sss-zineで「アプリの設定...」を開き、「描画関数フォルダーを開く」を押します。開くのは、ホームフォルダーの`.sss-zine/drawing-functions`です。
+3. zipファイルを、このフォルダーの中に展開します。
+4. sss-zineを起動し直します。
+
+zipファイルの`LICENSES`フォルダーには、それぞれの描画関数のライセンスがあります。sss-zineは、このフォルダーを読みません。
+
 ## sss-zineがしないこと
 
 - PDFは書き出しません。面付けはしません。複数のページや、その並び順を管理しません。

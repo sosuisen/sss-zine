@@ -1302,6 +1302,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "drawing-function-bundle"
+version = "0.0.0"
+dependencies = [
+ "drawing-function-api",
+ "drawing-function-host",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "drawing-function-host"
 version = "0.0.0"
 dependencies = [

@@ -7,9 +7,12 @@
 # - `macos`: a zip file that holds sss-zine.app
 # - `linux`: a deb file
 # Each job also checks its package. It installs the MSI file and the deb file on the runner, and it unpacks the zip file.
-# The job `release` makes the Release only when all three jobs pass.
+# The job `drawing-functions` builds drawing-functions.zip, the zip file of the default drawing functions.
+# default-drawing-functions.json lists them. The job takes each plugin file from the Release of its repository.
+# The job `release` makes the Release only when all four jobs pass.
 #
-# A pull request that changes this workflow, a script, a packaging file or an icon also starts it.
+# A pull request that changes this workflow, a script, a packaging file, an icon, the list of the default
+# drawing functions or a crate that checks them also starts it.
 # This is a trial. The jobs build the packages with the version 0.0.1 and keep them as artifacts of the run.
 # They do not run the tests, because the CI runs them. No Release is made.
 #
@@ -29,6 +32,10 @@ on:
       - Cargo.toml
       - images/**
       - .gitattributes
+      - default-drawing-functions.json
+      - drawing-function/drawing-function-bundle/**
+      - drawing-function/drawing-function-host/**
+      - drawing-function/drawing-function-api/**
 
 permissions:
   contents: read
@@ -181,8 +188,29 @@ jobs:
           path: target/debian/*.deb
           if-no-files-found: error
 
+  drawing-functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      # The token only reads the public Releases and the LICENSE files of the plugins.
+      - name: Build the zip file of the default drawing functions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/package-drawing-functions.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drawing-functions
+          path: target/release/drawing-functions.zip
+          if-no-files-found: error
+
   release:
-    needs: [windows, macos, linux]
+    needs: [windows, macos, linux, drawing-functions]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -18,6 +18,17 @@ I think sss-zine is a small part of that tradition.
 I made it mainly to make the pages of a zine, a small booklet that a person makes on their own.
 I think it is also useful for layout work in general.
 
+## Default drawing functions
+
+A new sss-zine has no drawing function. Each release has the file `drawing-functions.zip` with the default ones.
+
+1. Download `drawing-functions.zip` from the [Releases](https://github.com/sosuisen/sss-zine/releases).
+2. In sss-zine, open "App settings..." and press "Open the drawing functions folder". The folder is `.sss-zine/drawing-functions` in your home folder.
+3. Unpack the zip file into this folder.
+4. Start sss-zine again.
+
+The folder `LICENSES` of the zip file holds the license of each drawing function. sss-zine does not read it.
+
 ## What sss-zine does not do
 
 - It does not export PDF files. It does not do imposition. It does not manage many pages or their order.
