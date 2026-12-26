@@ -1,3 +1,5 @@
+use std::thread;
+
 use sss_zine_document::{Frame, Object, Sheet, WritingMode};
 use sss_zine_render::{RenderedPdf, render_sheet_pdf, render_sheet_png};
 
@@ -176,4 +178,22 @@ fn fonts_that_the_machine_does_not_have_are_reported_as_the_png_export_does() {
         render_sheet_pdf(&sheet_of(100, 80, Vec::new())).missing_fonts(),
         [""; 0]
     );
+}
+
+// いくつものスレッドが同時にPDFを作っても、同じ台紙からは同じバイト列ができる。
+#[test]
+fn pdfs_made_on_many_threads_at_once_have_the_same_bytes() {
+    let make = || render_sheet_pdf(&sheet_of(100, 80, vec![text_with_font(1, None)]));
+    let alone = make();
+
+    let threads: Vec<_> = (0..8)
+        .map(|_| thread::spawn(move || (0..20).map(|_| make()).collect::<Vec<_>>()))
+        .collect();
+
+    let different = threads
+        .into_iter()
+        .flat_map(|thread| thread.join().unwrap())
+        .filter(|together| together.pdf() != alone.pdf())
+        .count();
+    assert_eq!(different, 0);
 }
