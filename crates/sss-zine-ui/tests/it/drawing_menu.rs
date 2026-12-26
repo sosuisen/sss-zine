@@ -572,7 +572,7 @@ fn escape_closes_the_error_dialog() {
     assert!(shown(&runner, UNUSABLE).is_none());
 }
 
-fn panel_names(runner: &TestingRunner) -> Vec<String> {
+pub(super) fn panel_names(runner: &TestingRunner) -> Vec<String> {
     items(runner).into_iter().map(|item| item.name).collect()
 }
 
