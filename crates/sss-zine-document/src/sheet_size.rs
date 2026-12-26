@@ -19,6 +19,9 @@ impl SheetSize {
     /// The largest side in pixels.
     pub const MAX_SIDE: u32 = 16384;
 
+    /// The dots per inch of a sheet whose size is not that of a preset with a paper size.
+    pub const DEFAULT_DPI: u32 = 144;
+
     /// Makes a sheet size from the width and the height in pixels.
     ///
     /// # Errors
@@ -62,6 +65,23 @@ impl SheetSize {
     /// Returns the height in pixels.
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Returns the dots per inch of the sheet on paper (ADR 025).
+    ///
+    /// It is the one of the preset that has the size of the sheet, upright or on its side.
+    /// It is [`SheetSize::DEFAULT_DPI`] for a sheet of another size.
+    #[must_use]
+    pub fn dpi(&self) -> u32 {
+        let on_its_side = Self {
+            width: self.height,
+            height: self.width,
+        };
+        SHEET_SIZE_PRESETS
+            .iter()
+            .filter(|preset| preset.size == *self || preset.size == on_its_side)
+            .find_map(SheetSizePreset::dpi)
+            .unwrap_or(Self::DEFAULT_DPI)
     }
 
     /// Returns the largest width and height that keep the ratio of an image and fit inside the
@@ -131,6 +151,16 @@ pub struct SheetSizePreset {
 }
 
 impl SheetSizePreset {
+    /// Returns the dots per inch of the preset, if its kind has a paper size.
+    #[must_use]
+    pub fn dpi(&self) -> Option<u32> {
+        match self.kind {
+            SheetSizePresetKind::A4 => Some(144),
+            SheetSizePresetKind::Postcard => Some(288),
+            SheetSizePresetKind::ThreeToFour | SheetSizePresetKind::Square => None,
+        }
+    }
+
     /// Returns the kind of the preset.
     pub fn kind(&self) -> SheetSizePresetKind {
         self.kind
