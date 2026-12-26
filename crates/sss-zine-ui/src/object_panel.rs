@@ -37,6 +37,7 @@ pub(crate) struct PanelState {
     pub(crate) modals: ModalDialogs,
     pub(crate) is_file_over: State<bool>,
     pub(crate) shape_menu: ShapeMenuState,
+    pub(crate) export_menu: State<bool>,
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
     pub(crate) opacity_focus: AccessibilityId,

@@ -25,6 +25,7 @@ mod edit_items;
 mod edit_steps;
 mod edited_text;
 mod empty_view;
+mod export_menu;
 mod eyedropper;
 mod fields;
 mod file_dialogs;
@@ -78,7 +79,9 @@ use std::{
     rc::{Rc, Weak},
 };
 
-use sss_zine_core::{DrawingSelectedEvent, Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
+use sss_zine_core::{
+    DrawingSelectedEvent, Event as ModelEvent, ExportKind, Leave, OpenFailure, ScreenEffect,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use app_dialogs::AppDialogs;
@@ -461,15 +464,16 @@ fn run_screen_effects(
             ),
             ScreenEffect::AskNewSheetSize => shell.creating.set(true),
             ScreenEffect::Exit => shell.exit.peek().exit(),
-            ScreenEffect::AskExportPath { default_name } => send_answer(
+            ScreenEffect::AskExportPath { kind, default_name } => send_answer(
                 shell,
                 store,
                 dispatcher,
                 dialogs,
-                dialogs
-                    .peek()
-                    .ask_export_path(default_name.unwrap_or_else(|| t!("untitled-export"))),
-                ModelEvent::ExportPathChosen,
+                dialogs.peek().ask_export_path(
+                    kind,
+                    default_name.unwrap_or_else(|| untitled_export_name(kind)),
+                ),
+                move |path| ModelEvent::ExportPathChosen { kind, path },
                 ModelEvent::ExportCancelled,
             ),
             ScreenEffect::DrawThumbnail { sheet, path } => {
@@ -512,7 +516,7 @@ fn send_answer(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     answer: Answer,
-    chosen: fn(PathBuf) -> ModelEvent,
+    chosen: impl FnOnce(PathBuf) -> ModelEvent + 'static,
     cancelled: ModelEvent,
 ) {
     shell.asking_path.set(true);
@@ -521,6 +525,10 @@ fn send_answer(
         shell.asking_path.set(false);
         dispatch_event(shell, store, dispatcher, dialogs, event);
     });
+}
+
+fn untitled_export_name(kind: ExportKind) -> String {
+    format!("{}.{}", t!("untitled-export"), kind.extension())
 }
 
 fn open_failure_text(failure: OpenFailure) -> String {
