@@ -263,29 +263,78 @@ fn two_plugins_with_the_same_file_name_are_not_collected_even_in_two_folders() {
     );
 }
 
-// 問題の文は、どのプラグインの何が違うかを持つ。
+// 問題の文は、どのプラグイン、どのファイル、どの値が決まりに合わないかを持つ。
 #[test]
-fn the_text_of_a_problem_names_the_plugin_and_what_differs() {
-    let other_version = Problem::OtherVersion {
-        repository: "example/probe".to_string(),
-        listed: 2,
-        found: 1,
-    }
-    .to_string();
-    let namespace = Problem::Namespace {
-        repository: "someone/probe".to_string(),
-        namespace: "example".to_string(),
-    }
-    .to_string();
+fn the_text_of_a_problem_names_the_plugin_the_file_or_the_value_that_breaks_the_rule() {
+    use drawing_function_host::UsageFailure;
 
-    assert!(
-        other_version.contains("example/probe")
-            && other_version.contains('2')
-            && other_version.contains('1'),
-        "{other_version}"
-    );
-    assert!(
-        namespace.contains("someone/probe") && namespace.contains("`example`"),
-        "{namespace}"
-    );
+    let repository = || "example/probe".to_string();
+    let texts = [
+        (Problem::Json("line 3".to_string()), vec!["line 3"]),
+        (Problem::Repository("probe".to_string()), vec!["`probe`"]),
+        (
+            Problem::PluginVersion(repository()),
+            vec!["`example/probe`", "0"],
+        ),
+        (
+            Problem::Folder("a//b".to_string()),
+            vec!["`a//b`", "`LICENSES`"],
+        ),
+        (
+            Problem::PluginFile(repository()),
+            vec!["`example/probe`", "`.wasm`"],
+        ),
+        (
+            Problem::License(repository()),
+            vec!["`example/probe`", "`LICENSE`"],
+        ),
+        (
+            Problem::Load {
+                repository: repository(),
+                problem: PluginProblem::Metadata,
+            },
+            vec!["`example/probe`", "Metadata"],
+        ),
+        (
+            Problem::Usage {
+                repository: repository(),
+                failure: UsageFailure::Failed,
+            },
+            vec!["`example/probe`", "Failed"],
+        ),
+        (
+            Problem::OtherVersion {
+                repository: repository(),
+                listed: 2,
+                found: 7,
+            },
+            vec!["`example/probe`", "version 2 ", "version 7"],
+        ),
+        (
+            Problem::Namespace {
+                repository: "someone/probe".to_string(),
+                namespace: "example".to_string(),
+            },
+            vec!["`someone/probe`", "`example`"],
+        ),
+        (
+            Problem::FileName("probe.wasm".to_string()),
+            vec!["`probe.wasm`", "<namespace>.<name>.wasm"],
+        ),
+        (
+            Problem::Twice("example.probe.wasm".to_string()),
+            vec!["`example.probe.wasm`"],
+        ),
+        (
+            Problem::Io("bundle: denied".to_string()),
+            vec!["bundle: denied"],
+        ),
+    ];
+
+    for (problem, parts) in texts {
+        let text = problem.to_string();
+        for part in parts {
+            assert!(text.contains(part), "{text}: {part}");
+        }
+    }
 }
