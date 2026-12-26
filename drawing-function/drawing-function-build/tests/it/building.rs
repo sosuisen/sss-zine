@@ -118,7 +118,7 @@ fn the_command_exits_with_success_and_writes_into_the_dist_folder_of_the_package
     let _ = std::fs::remove_dir_all(sample().join("dist"));
 
     assert_eq!(run(sample().to_str().unwrap(), "sample"), ExitCode::SUCCESS);
-    assert!(sample().join("dist/sample.wasm").is_file());
+    assert!(sample().join("dist/example.sample.wasm").is_file());
 }
 
 // コマンドは、通らなかったら失敗の終了コードを返す。
@@ -197,7 +197,7 @@ fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() 
 
     let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap();
 
-    assert_eq!(built.path, folder.join("dist/outer-plugin.wasm"));
+    assert_eq!(built.path, folder.join("dist/example.outer-plugin.wasm"));
     assert_eq!(built.checked.name, "Sample \"見本\"");
 }
 

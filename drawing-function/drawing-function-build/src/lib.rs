@@ -22,8 +22,10 @@ pub struct Built {
     pub checked: Checked,
 }
 
-/// Returns the plugin file that `plugin` was written to, after its checks: `<package>.wasm`
-/// in `dist`.
+/// Returns the plugin file that `plugin` was written to, after its checks:
+/// `<namespace>.<package>.wasm` in `dist`.
+///
+/// The namespace is the one in the metadata of `plugin`.
 ///
 /// # Errors
 ///
@@ -35,7 +37,7 @@ pub struct Built {
 /// Panics when wasmtime cannot run on this machine.
 pub fn write_checked(plugin: &[u8], package: &str, dist: &Path) -> Result<Built, Failure> {
     let checked = check(plugin)?;
-    let path = dist.join(format!("{package}.wasm"));
+    let path = dist.join(format!("{}.{package}.wasm", checked.namespace));
     std::fs::create_dir_all(dist)
         .and_then(|()| std::fs::write(&path, plugin))
         .map_err(Failure::Write)?;

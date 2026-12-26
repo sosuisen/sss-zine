@@ -8,6 +8,10 @@ const LOCATION: &str = "plugin.wasm";
 /// What the checks of a plugin found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
+    /// The namespace of the plugin, from the metadata.
+    pub namespace: String,
+    /// The plugin version that `usage` gave.
+    pub plugin_version: u32,
     /// The English name of the drawing function, from the metadata.
     pub name: String,
     /// The number of argument sets that `draw` was called with.
@@ -102,6 +106,8 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
         frames += 1;
     }
     Ok(Checked {
+        namespace: metadata.namespace,
+        plugin_version: usage.plugin_version,
         name: localized_text(&metadata.name, "en")
             .unwrap_or_default()
             .to_owned(),
