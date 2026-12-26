@@ -154,19 +154,54 @@ fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
     assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
 }
 
-// ビルドが通らなかったときは、前に書いたプラグインのファイルが消える。ほかのファイルは残る。
+// ビルドは、初めに、出力のフォルダーの.wasmのファイルをすべて消す。ビルドが通らなくても消える。.wasmでないファイルは残る。
 #[test]
-fn a_failed_build_removes_the_plugin_file_of_an_earlier_build_and_nothing_else() {
+fn a_build_first_removes_every_wasm_file_of_the_dist_folder_and_nothing_else() {
     let folder = scratch("stale");
     let dist = folder.join("dist");
     std::fs::create_dir_all(&dist).unwrap();
-    std::fs::write(dist.join("stale.wasm"), "old").unwrap();
+    std::fs::write(dist.join("example.stale.wasm"), "old").unwrap();
     std::fs::write(dist.join("other.wasm"), "other").unwrap();
+    std::fs::write(dist.join("notes.txt"), "notes").unwrap();
+    std::fs::write(dist.join("wasm"), "no extension").unwrap();
 
     assert!(build(&folder, "stale", &dist).is_err());
 
-    assert!(!dist.join("stale.wasm").exists());
-    assert!(dist.join("other.wasm").is_file());
+    assert!(!dist.join("example.stale.wasm").exists());
+    assert!(!dist.join("other.wasm").exists());
+    assert!(dist.join("notes.txt").is_file());
+    assert!(dist.join("wasm").is_file());
+}
+
+// ビルドが通ったあと、出力のフォルダーにある.wasmのファイルは、今のプラグインのファイルだけである。
+#[test]
+fn after_a_build_the_dist_folder_holds_no_wasm_file_but_the_plugin_file() {
+    let dist = scratch("renamed").join("dist");
+    std::fs::create_dir_all(&dist).unwrap();
+    std::fs::write(dist.join("sample.wasm"), "old").unwrap();
+    std::fs::write(dist.join("someone.sample.wasm"), "old").unwrap();
+    let _build = sample_build();
+
+    let built = build(&sample(), "sample", &dist).unwrap();
+
+    let files: Vec<PathBuf> = std::fs::read_dir(&dist)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(files, [built.path]);
+}
+
+// 消せない.wasmがあるときは、ビルドの前に止まる。
+#[test]
+fn a_wasm_entry_that_cannot_be_removed_stops_before_the_build() {
+    let dist = scratch("unremovable").join("dist");
+    std::fs::create_dir_all(dist.join("folder.wasm")).unwrap();
+    let _build = sample_build();
+
+    let built = build(&sample(), "sample", &dist);
+
+    assert!(matches!(built, Err(Failure::Clean(_))), "{built:?}");
+    assert!(!dist.join("example.sample.wasm").exists());
 }
 
 // cdylibの依存を持つパッケージでも、そのパッケージ自身のファイルが選ばれる。
