@@ -102,7 +102,10 @@ Each package has a script that makes it. Run the script on its own OS.
 | macOS | `scripts/package-macos.sh` | `target/release/sss-zine-<version>-macos-arm64.zip`, a zip file that holds `sss-zine.app` |
 | Linux | `scripts/package-linux.sh` | `target/debian/sss-zine_<version>-1_amd64.deb`, a package for Debian and Ubuntu |
 
-Each script builds the app in release mode first.
+A release also gives `drawing-functions.zip`, the zip file of the default drawing functions.
+`scripts/package-drawing-functions.sh` makes it in `target/release`. See "Default drawing functions" below.
+
+Each script of an OS builds the app in release mode first.
 The version in the names comes from the version of the crate `sss-zine`.
 On a Mac with an Intel CPU, the name of the zip file ends with `x86_64`.
 The packages are not signed with a certificate.
@@ -146,6 +149,29 @@ It also puts `packaging/linux/sss-zine.desktop` and `images/icon.png` into the s
 cargo-deb finds the libraries that the app needs and writes them into the package.
 So the package needs the Ubuntu version that built it, or a newer one.
 
+### Default drawing functions
+
+`default-drawing-functions.json` lists the plugins of the zip file. Each entry has these items:
+
+| Item | Meaning |
+|---|---|
+| `repository` | The repository of the plugin on GitHub: `<owner>/<name>` |
+| `plugin_version` | The plugin version. The plugin file comes from the Release `v<plugin version>` of the repository |
+| `folder` | The folder of the plugin file in the zip file, such as `shapes/stars`. Leave it out to put the file at the top |
+
+`scripts/package-drawing-functions.sh` needs the [GitHub CLI](https://cli.github.com/) and `zip`. It does these steps:
+
+1. It takes the `.wasm` file of each Release, and the `LICENSE` file of the repository at the tag of the Release.
+   It tries a download 5 times, because a push to a plugin repository deletes its Release and makes it again.
+2. It checks each plugin with the crate `drawing-function-bundle`.
+   The host must load the plugin. The `usage` of the plugin must give the plugin version of the list.
+   The namespace of the plugin must be the owner of the repository, in lower case.
+3. It puts each plugin file into its folder, and each license into `LICENSES/<namespace>.<name>-LICENSE`.
+   Two plugin files with the same name are refused, also in two folders.
+
+When a step fails, the script makes no zip file.
+To add a plugin or to take a newer plugin version, change the list.
+
 ## Release
 
 The version of a release comes only from its Git tag.
@@ -166,7 +192,8 @@ The push starts the workflow `.github/workflows/release.yml`. It does these step
 2. It runs the tests again on Windows, macOS and Linux, at the commit of the tag.
 3. It builds the three packages with the scripts above.
 4. It checks each package. It installs the MSI file and the deb file on the runner, and it unpacks the zip file.
-5. It makes a GitHub Release with the name of the tag and adds the three packages to it.
+5. It builds `drawing-functions.zip` with `scripts/package-drawing-functions.sh`.
+6. It makes a GitHub Release with the name of the tag and adds the three packages and `drawing-functions.zip` to it.
 
 When a step fails, the workflow makes no Release.
 Fix the problem on `main`, and push a tag with a new version.
@@ -179,8 +206,8 @@ The runner for Linux is `ubuntu-latest`, so the deb file needs that Ubuntu versi
 The runner for macOS has an Apple CPU, so the zip file is for a Mac with an Apple CPU.
 
 A pull request that changes a file of the packages also starts the workflow.
-These files are the workflow, the files in `scripts/`, `packaging/` and `images/`, the two `Cargo.toml` files of the app, and `.gitattributes`.
-This is a trial: it builds and checks the packages with the version `0.0.1`, and makes no Release.
+These files are the workflow, the files in `scripts/`, `packaging/` and `images/`, the two `Cargo.toml` files of the app, `.gitattributes`, `default-drawing-functions.json`, and the files of the crate `drawing-function-bundle`.
+This is a trial: it builds and checks the packages with the version `0.0.1`, builds `drawing-functions.zip`, and makes no Release.
 The packages of a trial are in the artifacts of the run.
 
 ## Story map image
