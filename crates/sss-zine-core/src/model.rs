@@ -273,11 +273,23 @@ impl Model {
     ///
     /// It is the first of [`drawing_functions`](Self::drawing_functions) whose file name is
     /// the plugin of the drawing. The folders of the plugin do not matter.
-    /// Returns [`None`] when no plugin has that file name.
+    ///
+    /// When no plugin has that file name, it is the first plugin whose file name is the
+    /// plugin of the drawing after a namespace and a `.`, such as `example.star.wasm` for
+    /// `star.wasm`. A drawing that was made before plugins had a namespace finds its plugin
+    /// this way.
+    /// Returns [`None`] when no plugin fits.
     pub fn drawing_function_of(&self, drawing: &DrawingObject) -> Option<&DrawingFunction> {
-        self.drawing_functions
+        let plugin = drawing.plugin();
+        let functions = &self.drawing_functions;
+        functions
             .iter()
-            .find(|function| function.file_name() == drawing.plugin())
+            .find(|function| function.file_name() == plugin)
+            .or_else(|| {
+                functions
+                    .iter()
+                    .find(|function| function.file_name_without_namespace() == Some(plugin))
+            })
     }
 
     /// Returns why the last drawing that the artist chose was not added.
