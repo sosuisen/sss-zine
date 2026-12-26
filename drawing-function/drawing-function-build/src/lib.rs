@@ -44,25 +44,37 @@ pub fn write_checked(plugin: &[u8], package: &str, dist: &Path) -> Result<Built,
     Ok(Built { path, checked })
 }
 
+fn clean(dist: &Path) -> Result<(), Failure> {
+    let Ok(entries) = std::fs::read_dir(dist) else {
+        return Ok(());
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "wasm")
+        })
+        .try_for_each(|path| std::fs::remove_file(path).map_err(Failure::Clean))
+}
+
 /// Returns the plugin file of the package in `manifest_dir`, built, checked and written to
 /// `dist`.
 ///
-/// When it fails, `dist` holds no plugin file of the package: an older file is removed.
+/// It first removes every `.wasm` file in `dist`. So `dist` holds no plugin file when it
+/// fails, and no plugin file but the new one when it passes.
 ///
 /// # Errors
 ///
-/// Returns the reason when the build fails, when the plugin does not pass a check, or when
-/// the file cannot be written.
+/// Returns the reason when a `.wasm` file cannot be removed, when the build fails, when the
+/// plugin does not pass a check, or when the file cannot be written.
 ///
 /// # Panics
 ///
 /// Panics when wasmtime cannot run on this machine.
 pub fn build(manifest_dir: &Path, package: &str, dist: &Path) -> Result<Built, Failure> {
-    component(manifest_dir)
-        .and_then(|plugin| write_checked(&plugin, package, dist))
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(dist.join(format!("{package}.wasm")));
-        })
+    clean(dist)?;
+    write_checked(&component(manifest_dir)?, package, dist)
 }
 
 /// Returns the exit code of the build command for the package in `manifest_dir`.
