@@ -1,0 +1,8 @@
+[
+  { "repository": "sosuisen/df-arrow", "plugin_version": 1 },
+  { "repository": "sosuisen/df-balloon", "plugin_version": 1 },
+  { "repository": "sosuisen/df-brush-line", "plugin_version": 1 },
+  { "repository": "sosuisen/df-circle", "plugin_version": 1 },
+  { "repository": "sosuisen/df-double-balloon", "plugin_version": 1 },
+  { "repository": "sosuisen/df-rectangle", "plugin_version": 1 }
+]
