@@ -45,11 +45,13 @@ impl DrawingFunction {
 
     /// Returns the file name of the plugin without its namespace and the `.` after it.
     ///
-    /// It is [`None`] when the file name does not start with a namespace and a `.`.
+    /// It is [`None`] when the file name does not start with a namespace and a `.`, and when
+    /// the rest is not a name without a `.` and then `.wasm`.
     #[must_use]
     pub fn file_name_without_namespace(&self) -> Option<&str> {
-        let (namespace, name) = self.file_name().split_once('.')?;
-        is_namespace(namespace).then_some(name)
+        let (namespace, rest) = self.file_name().split_once('.')?;
+        let name = rest.strip_suffix(".wasm")?;
+        (is_namespace(namespace) && !name.is_empty() && !name.contains('.')).then_some(rest)
     }
 
     /// Returns the description in the language `language`, picked by [`localized_text`].

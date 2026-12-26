@@ -277,8 +277,8 @@ impl Model {
     /// When no plugin has that file name, it is the first plugin whose file name is the
     /// plugin of the drawing after a namespace and a `.`, such as `example.star.wasm` for
     /// `star.wasm`. A drawing that was made before plugins had a namespace finds its plugin
-    /// this way. When a file is opened or the plugins are read, such a drawing takes the
-    /// file name of the plugin that was found.
+    /// this way. When a file is opened, such a drawing takes the file name of the plugin
+    /// that was found.
     /// Returns [`None`] when no plugin fits.
     pub fn drawing_function_of(&self, drawing: &DrawingObject) -> Option<&DrawingFunction> {
         drawing_function_named(&self.drawing_functions, drawing.plugin())
@@ -598,7 +598,7 @@ impl Model {
     fn apply(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::Started { os_language } => return self.start(os_language.as_deref()),
-            Event::DrawingFunctionsRead(functions) => self.read_drawing_functions(functions),
+            Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::FontFamiliesFound(families) => self.font_families = Some(families),
             Event::MissingFontsClosed => self.missing_fonts.clear(),
             Event::SheetSizeChosen { size, background } => {
@@ -973,13 +973,6 @@ impl Model {
             }
         }
         missing
-    }
-
-    fn read_drawing_functions(&mut self, functions: Vec<DrawingFunction>) {
-        self.drawing_functions = functions;
-        for sheet in self.sheet.iter_mut().chain(&mut self.saved_sheet) {
-            name_plugins_as_found(sheet, &self.drawing_functions);
-        }
     }
 
     fn open_sheet(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {

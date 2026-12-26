@@ -83,10 +83,10 @@ impl Model {
             Event::SheetSizeChosen { .. }
             | Event::NewSheetSizeChosen { .. }
             | Event::SaveFileRead { .. }
-            | Event::DrawingFunctionsRead(_)
             | Event::UndoPressed { .. }
             | Event::RedoPressed { .. } => Writing::Replacing,
             Event::Started { .. }
+            | Event::DrawingFunctionsRead(_)
             | Event::FontFamiliesFound(_)
             | Event::MissingFontsClosed
             | Event::BackgroundImagePressed
