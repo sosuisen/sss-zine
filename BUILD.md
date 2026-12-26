@@ -7,7 +7,7 @@ You can build the app on Windows, on macOS and on Linux.
 You need the Rust toolchain.
 On Windows, you also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
 On macOS, you also need the Xcode Command Line Tools (`xcode-select --install`).
-On Linux, you also need a C compiler and the development files of these libraries, because the prebuilt Skia of Freya links to them.
+On Linux, you also need a C compiler and the development files of these libraries, because the prebuilt Skia links to them.
 On Ubuntu, install them with this command:
 
 ```
@@ -46,9 +46,36 @@ The repository has two Cargo workspaces.
   - The crates under `drawing-function/` do not depend on the crates under `crates/`.
 - The `tools` workspace holds the tools for development.
 
+## The prebuilt Skia
+
+The app writes PDF files with the `pdf` feature of Skia (ADR 025).
+The prebuilt Skia files of Freya do not have this feature.
+So the build takes the prebuilt Skia from the Releases of [sosuisen/skia-binaries](https://github.com/sosuisen/skia-binaries).
+`SKIA_BINARIES_URL` in `.cargo/config.toml` holds the address.
+
+That repository has files for three targets: Windows on x64, macOS on Apple silicon and Linux on x64.
+Its README lists the sets of features that it has for each target.
+On another target, or with another set of features, the build finds no file and compiles Skia from its source. That needs LLVM, Ninja and Python.
+
+A variable `SKIA_BINARIES_URL` of your shell wins over the one in `.cargo/config.toml`.
+
+Cargo reads `.cargo/config.toml` only when you run it in this repository.
+An app in another folder that depends on `crates/sss-zine-render` must set `SKIA_BINARIES_URL` itself, to the same address.
+
+A git worktree under this folder also reads the `.cargo/config.toml` of this folder.
+So a worktree of a branch from before this change asks this address for files that it may not have. Rebase such a branch.
+
+Change the version of `freya-skia-safe` in these steps:
+
+1. In sosuisen/skia-binaries, run the `build` workflow with the new version. Wait until the Release of that version has all its files.
+2. Change the version of `freya-skia-safe` in the `Cargo.toml` files.
+3. Change the version in `SKIA_BINARIES_URL` in `.cargo/config.toml`.
+
+If you skip step 1 or step 3, the build finds no file and compiles Skia from its source. In the CI, that is slow and may fail.
+
 ## Windows on ARM64
 
-Freya's Skia has no prebuilt library for Windows on ARM64, so a native build compiles Skia from its source.
+There is no prebuilt Skia for Windows on ARM64, so a native build compiles Skia from its source.
 On such a machine, build and run the app with this script in PowerShell:
 
 ```

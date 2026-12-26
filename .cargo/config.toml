@@ -3,6 +3,13 @@
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld.exe"
 
+# The build script of freya-skia-bindings takes the prebuilt Skia from this place (ADR 025).
+# The files of Freya have no `pdf` feature. These files are the same Skia with `pdf`.
+# The version in the address must be the version of freya-skia-safe. BUILD.md tells how to
+# change it.
+[env]
+SKIA_BINARIES_URL = "https://github.com/sosuisen/skia-binaries/releases/download/0.104.0/skia-binaries-{key}.tar.gz"
+
 # `cargo cov` measures the test coverage with cargo-llvm-cov. It prints a table per file.
 # `cargo cov --html` writes a report to target/llvm-cov/html/.
 #

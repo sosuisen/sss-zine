@@ -18,9 +18,10 @@ testing = []
 
 [dependencies]
 # The same Skia as Freya uses, so that an app has only one Skia (ADR 022).
-# `webp` is not used here. With it, the features are those of a prebuilt Skia of Freya
-# without a GPU, and this crate builds alone without compiling Skia.
-freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp"] }
+# `pdf` writes the PDF of a sheet (ADR 025).
+# `webp` is not used here. With it, the features are those of a prebuilt Skia without a GPU
+# in sosuisen/skia-binaries, and this crate builds alone without compiling Skia.
+freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp", "pdf"] }
 # Tells which characters stand upright in a vertical text (UAX #50).
 icu_properties = "2.4.0"
 sss-zine-document = { path = "../sss-zine-document" }
