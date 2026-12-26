@@ -62,8 +62,19 @@ fn a_repository_is_an_owner_and_a_name_of_the_characters_of_github() {
         assert!(with(good).is_ok(), "{good}");
     }
     for bad in [
-        "", "circle", "/circle", "sosuisen/", "a/b/c", "-a/b", "a-/b", "a_b/c", "a/b c", "a/b?x",
-        "a/..", "a/.", "https://github.com/a/b",
+        "",
+        "circle",
+        "/circle",
+        "sosuisen/",
+        "a/b/c",
+        "-a/b",
+        "a-/b",
+        "a_b/c",
+        "a/b c",
+        "a/b?x",
+        "a/..",
+        "a/.",
+        "https://github.com/a/b",
     ] {
         assert_eq!(
             with(bad),
@@ -90,11 +101,27 @@ fn a_folder_is_names_with_slashes_and_does_not_leave_the_bundle_or_take_the_lice
         ))
     };
 
-    for good in ["shapes", "shapes/stars", "図形/星", "a b", "shapes/LICENSES"] {
+    for good in [
+        "shapes",
+        "shapes/stars",
+        "図形/星",
+        "a b",
+        "shapes/LICENSES",
+    ] {
         assert!(with(good).is_ok(), "{good}");
     }
     for bad in [
-        "", "/shapes", "shapes/", "a//b", "..", "a/../b", ".", "a/./b", "a:b", "C:/a", "LICENSES",
+        "",
+        "/shapes",
+        "shapes/",
+        "a//b",
+        "..",
+        "a/../b",
+        ".",
+        "a/./b",
+        "a:b",
+        "C:/a",
+        "LICENSES",
         "licenses/a",
     ] {
         assert_eq!(with(bad), Err(Problem::Folder(bad.to_string())), "{bad}");
