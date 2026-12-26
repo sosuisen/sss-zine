@@ -157,7 +157,7 @@ fn rejects_metadata_that_does_not_fit_the_table() {
         "[1]".to_string(),
         format!(r#"{{"api_version":1,"namespace":"example","name":{name}}}"#),
         r#"{"api_version":1,"namespace":"example","description":[]}"#.to_string(),
-        format!(r#"{{"name":{name},"description":[]}}"#),
+        format!(r#"{{"namespace":"example","name":{name},"description":[]}}"#),
         format!(r#"{{"api_version":"1","namespace":"example","name":{name},"description":[]}}"#),
         format!(r#"{{"api_version":-1,"namespace":"example","name":{name},"description":[]}}"#),
         json("7", "[]"),

@@ -182,9 +182,10 @@ fn the_command_appends_the_plugin_version_to_the_output_file_and_keeps_its_lines
     );
 }
 
-// コマンドは、出力のファイルに書けないと、失敗の終了コードを返す。
+// コマンドは、出力のファイルに書けないと、失敗の終了コードを返し、プラグインのファイルを残さない。
 #[test]
-fn the_command_exits_with_failure_when_the_output_file_cannot_be_written() {
+fn the_command_exits_with_failure_and_leaves_no_plugin_file_when_the_output_file_cannot_be_written()
+{
     let _build = sample_build();
     let github = Github {
         owner: None,
@@ -194,6 +195,7 @@ fn the_command_exits_with_failure_when_the_output_file_cannot_be_written() {
     let code = run_in(sample().to_str().unwrap(), "sample", &github);
 
     assert_eq!(code, ExitCode::FAILURE);
+    assert!(!sample().join("dist/example.sample.wasm").exists());
 }
 
 // コマンドは、ビルドが通らないと、出力のファイルに何も書かない。
@@ -282,17 +284,28 @@ fn after_a_build_the_dist_folder_holds_no_wasm_file_but_the_plugin_file() {
     assert_eq!(files, [built.path]);
 }
 
-// 消せない.wasmがあるときは、ビルドの前に止まる。
+// 消せない.wasmがあるときは、ビルドの前に止まる。Cargoのパッケージのないフォルダーでも、ビルドの失敗にならない。
 #[test]
 fn a_wasm_entry_that_cannot_be_removed_stops_before_the_build() {
-    let dist = scratch("unremovable").join("dist");
+    let folder = scratch("unremovable");
+    let dist = folder.join("dist");
     std::fs::create_dir_all(dist.join("folder.wasm")).unwrap();
-    let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist, None);
+    let built = build(&folder, "unremovable", &dist, None);
 
     assert!(matches!(built, Err(Failure::Clean(_))), "{built:?}");
-    assert!(!dist.join("example.sample.wasm").exists());
+}
+
+// 出力のフォルダーの場所にファイルがあって、中を読めないときは、ビルドの前に止まる。
+#[test]
+fn a_dist_folder_that_cannot_be_read_stops_before_the_build() {
+    let folder = scratch("unreadable");
+    let dist = folder.join("dist");
+    std::fs::write(&dist, "a file where the folder should be").unwrap();
+
+    let built = build(&folder, "unreadable", &dist, None);
+
+    assert!(matches!(built, Err(Failure::Clean(_))), "{built:?}");
 }
 
 // cdylibの依存を持つパッケージでも、そのパッケージ自身のファイルが選ばれる。
@@ -375,9 +388,9 @@ fn an_owner_that_is_not_the_namespace_stops_the_writing_with_both_names() {
     assert!(!dist.exists());
 }
 
-// 大文字を含む名前空間は作れないので、小文字にするのは持ち主の名前だけである。名前空間の一部だけが同じ持ち主は、通らない。
+// 名前空間より短い持ち主の名前、長い持ち主の名前、空の持ち主の名前は、通らない。
 #[test]
-fn an_owner_that_only_starts_like_the_namespace_does_not_pass() {
+fn an_owner_that_is_shorter_or_longer_than_the_namespace_or_empty_does_not_pass() {
     let dist = scratch("nearly-owned").join("dist");
 
     for owner in ["exampl", "example-1", ""] {

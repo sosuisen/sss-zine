@@ -22,13 +22,17 @@ struct Scene {
 
 impl Scene {
     fn exporter(&self, name: &str) -> Exporter {
-        Exporter::of_package(&self.package, "example", name, self.plugins.clone())
+        Exporter::of_package(&self.package, name, self.plugins.clone())
     }
 
     fn write_dist(&self, name: &str) {
+        self.write_dist_file(&format!("example.{name}.wasm"));
+    }
+
+    fn write_dist_file(&self, file: &str) {
         let dist = self.package.join("dist");
         std::fs::create_dir_all(&dist).unwrap();
-        std::fs::write(dist.join(format!("example.{name}.wasm")), WASM).unwrap();
+        std::fs::write(dist.join(file), WASM).unwrap();
     }
 }
 
@@ -89,6 +93,24 @@ fn a_build_that_succeeds_makes_the_destination_folder_and_copies_the_file_into_i
     assert_eq!(std::fs::read(file).unwrap(), WASM);
 }
 
+// コピーされるのは、distにある、パッケージの名前のプラグインのファイルである。名前空間は、どれでもよい。ほかのパッケージの名前のファイルと、名前空間のないファイルは、コピーされない。
+#[test]
+fn the_file_of_the_package_is_copied_whatever_its_namespace() {
+    let scene = scene("export-renamed", SUCCEEDS);
+    scene.write_dist_file("export-renamed.wasm");
+    scene.write_dist_file("example.other.wasm");
+    scene.write_dist_file("someone-1.export-renamed.wasm");
+
+    let copied = scene.exporter("export-renamed").export("");
+
+    assert_eq!(
+        copied,
+        Ok(scene.plugins.join("someone-1.export-renamed.wasm"))
+    );
+    assert!(!scene.plugins.join("export-renamed.wasm").exists());
+    assert!(!scene.plugins.join("example.other.wasm").exists());
+}
+
 // 空のエクスポート先では、プラグインのフォルダーへコピーされる。同じ名前のファイルは、上書きされる。
 #[test]
 fn an_empty_destination_copies_into_the_plugin_folder_over_a_file_of_the_same_name() {
@@ -124,13 +146,10 @@ fn a_build_that_leaves_no_file_gives_the_copy_error() {
 
     let reason = scene.exporter("export-no-file").export("").unwrap_err();
 
-    let file = scene
-        .package
-        .join("dist")
-        .join("example.export-no-file.wasm");
-    assert!(
-        reason.starts_with(&format!("Cannot copy {}: ", file.display())),
-        "{reason}"
+    let file = scene.package.join("dist").join("*.export-no-file.wasm");
+    assert_eq!(
+        reason,
+        format!("Cannot find the plugin file {}", file.display())
     );
     assert!(!scene.plugins.join("example.export-no-file.wasm").exists());
 }
