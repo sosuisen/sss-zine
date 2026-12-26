@@ -1,0 +1,16 @@
+[package]
+name = "drawing-function-bundle"
+description = "Checks the default drawing function plugins and lays them out for the zip file of a release"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+drawing-function-api = { path = "../drawing-function-api" }
+drawing-function-host = { path = "../drawing-function-host" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true
