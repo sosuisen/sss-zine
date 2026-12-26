@@ -54,6 +54,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-sdk-macros` | SDKの手続きマクロ | 引数の構造体と選択の列挙型の`derive`。属性がAPIの決まりに合わないとき、コンパイルを止める（ADR 013）。作者は、SDKを通して使う。 | `drawing-function-api` |
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
+| `drawing-function/drawing-function-bundle` | 既定の描画関数のまとめ | `default-drawing-functions.json`を読み、取ってきたプラグインを描画関数のホストで確かめて、`drawing-functions.zip`の中身を並べる（ADR 024）。`scripts/package-drawing-functions.sh`が呼ぶ。アプリからは使わない。 |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。ポインターを重ねたときの見た目と指先のカーソルの決まり、絵のカーソルを窓に置く部品も持つ。 | なし |
 | `drawing-function/number-slider` | 数の欄のスライダー | 数の入力欄に▼を付け、押すと欄の下にスライダーを開く。アプリとプレビューの両方が使う。開いているか、フォーカスを持つかは、使う側が文脈に置く`SliderHost`に伝える。文言は使う側が渡す。入力欄は、`color-picker`の`TextField`で包む。 | `color-picker` |
 | `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものを持つ。型の決まりを守って値を作る関数（入力欄の文字列からの`parse`、台紙の大きさのプリセットなど）と、値を入れるだけのセッターも、型と一緒にここに置く。 | `drawing-function-api` |
