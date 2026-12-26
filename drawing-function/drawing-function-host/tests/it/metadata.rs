@@ -83,6 +83,22 @@ fn rejects_a_plugin_without_a_namespace() {
     assert_eq!(metadata, Err(PluginProblem::Metadata));
 }
 
+// 名前空間が文字列でないプラグインと、名前空間が値の決まりに合わないプラグインは、メタデータを読めない。
+#[test]
+fn rejects_a_plugin_with_a_namespace_that_breaks_the_rule() {
+    let with = |namespace: &str| {
+        text(&format!(
+            r#"{{"api_version":1,"namespace":{namespace},"name":[{{"language":"en","text":"Star"}}],"description":[]}}"#
+        ))
+    };
+    let too_long = format!(r#""{}""#, "a".repeat(limits::NAMESPACE_BYTES + 1));
+
+    for namespace in ["1", r#""""#, r#""Sosuisen""#, r#""-a""#, &too_long] {
+        assert_eq!(with(namespace), Err(PluginProblem::Metadata), "{namespace}");
+    }
+    assert!(with(&format!(r#""{}""#, "a".repeat(limits::NAMESPACE_BYTES))).is_ok());
+}
+
 // 表にない項目は、メタデータでも文字の組でも無視される。解説のリストは空でもよい。
 #[test]
 fn ignores_the_keys_that_the_api_does_not_name() {
