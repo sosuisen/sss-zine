@@ -255,5 +255,6 @@ UIを直すときに、知っておく。
 - [ADR 021: English and Japanese User Interface](adr/adr-021-english-and-japanese.md)
 - [ADR 022: Own Text Layout and Direct Skia Drawing](adr/adr-022-own-text-layout-and-direct-skia-drawing.md)
 - [ADR 023: Undo by Sheet Snapshots](adr/adr-023-undo-by-sheet-snapshots.md)
+- [ADR 024: Namespace and Releases of a Drawing Function Plugin](adr/adr-024-plugin-namespace.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)
