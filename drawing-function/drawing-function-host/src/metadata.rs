@@ -1,5 +1,5 @@
 pub use drawing_function_api::API_VERSION;
-use drawing_function_api::{Localized, limits};
+use drawing_function_api::{Localized, is_namespace, limits};
 use serde::Deserialize;
 use wasmparser::{Encoding, Parser, Payload};
 
@@ -80,7 +80,11 @@ pub fn read_metadata(plugin: &[u8]) -> Result<Metadata, PluginProblem> {
         return Err(PluginProblem::Metadata);
     };
     let section: Section = serde_json::from_slice(section).map_err(|_| PluginProblem::Metadata)?;
-    if section.name.is_empty() || !fits(&section.name) || !fits(&section.description) {
+    if !is_namespace(&section.namespace)
+        || section.name.is_empty()
+        || !fits(&section.name)
+        || !fits(&section.description)
+    {
         return Err(PluginProblem::Metadata);
     }
     Ok(Metadata {
