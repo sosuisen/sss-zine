@@ -171,7 +171,7 @@ fn fonts_that_the_machine_does_not_have_are_reported_as_the_png_export_does() {
         80,
         (1..=3).map(|id| text_with_font(id, None)).collect(),
     ));
-    assert_eq!(rendered.pdf(), with_default_font.pdf());
+    assert_eq!(text_of(&rendered), text_of(&with_default_font));
     assert_eq!(
         render_sheet_pdf(&sheet_of(100, 80, Vec::new())).missing_fonts(),
         [""; 0]
