@@ -310,7 +310,7 @@ pub enum Event {
     /// The artist pressed the eye button of an object in the object panel.
     ///
     /// The object is shown or hidden. A hidden object is not drawn on the sheet, in the
-    /// exported PNG or in the thumbnail, and a press on the sheet does not select it. The
+    /// exported PNG, in the exported PDF or in the thumbnail, and a press on the sheet does not select it. The
     /// selection does not change.
     VisibilityChanged {
         /// The object.

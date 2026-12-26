@@ -159,6 +159,9 @@ fn path_that_only_looks_like_a_pdf_is_drawn_as_a_png() {
         ("sample.pdf.png", "sample.pdf.png"),
         ("folder.pdf/sample", "folder.pdf/sample.png"),
         ("pdf", "pdf.png"),
+        (".pdf", ".pdf.png"),
+        ("sample.pdf.", "sample.pdf..png"),
+        ("sample.pdf ", "sample.pdf .png"),
     ] {
         let mut model = model_with_sheet();
 

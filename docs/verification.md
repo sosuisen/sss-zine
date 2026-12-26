@@ -76,7 +76,7 @@ UIは、画面に関わるエフェクトを実行する。
   6. コアは、失敗を状態に持つ（`Model::has_save_failed`）。UIは、それを読んで、ツールバーに「保存できませんでした」と出す。
 - 保存のファイルの中身を作る処理と、読み解く処理（`read_zine`）は、コアにある。どちらも、ファイルには触れない。
 - 保存のファイルを開く流れも、同じ形である。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。インフラは、上限より大きいファイルを読まない。コアは、zipの中身と、画像をデコードした画素を、上限まで数えながら読み解く。上限は、コアの`MAX_SAVE_FILE_SIZE`である。
-- PNGで書き出す流れも、同じ形で、画面のエフェクトが1つ多い。コアは、場所が選ばれると`ScreenEffect::DrawSheetPng`を返す。UIは、`sss-zine-render`の台紙を描く関数で、台紙をPNGに描き、`Event::ExportDrawn`で返す。画面のオブジェクトも、同じクレートの関数で描く。コアは、そのPNGを`FileEffect::WriteExportFile`に入れて返す。場所の拡張子が`.pdf`のときは、`ScreenEffect::DrawSheetPdf`になり、UIは、同じクレートの関数でPDFを作る（ADR 025）。あとの流れは、同じである。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。
+- PNGまたはPDFで書き出す流れも、同じ形で、画面のエフェクトが1つ多い。コアは、場所が選ばれると`ScreenEffect::DrawSheetPng`を返す。UIは、`sss-zine-render`の台紙を描く関数で、台紙をPNGに描き、`Event::ExportDrawn`で返す。画面のオブジェクトも、同じクレートの関数で描く。コアは、そのPNGを`FileEffect::WriteExportFile`に入れて返す。場所の拡張子が`.pdf`のときは、`ScreenEffect::DrawSheetPdf`になり、UIは、同じクレートの関数でPDFを作る（ADR 025）。あとの流れは、同じである。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。
 - テストは、`FileDialogs`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、台紙の位置は`Model::sheet_position`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。

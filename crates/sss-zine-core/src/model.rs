@@ -514,7 +514,7 @@ impl Model {
 
     /// Returns whether the last export of the sheet failed.
     ///
-    /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
+    /// It is true from a sheet that could not be drawn, or a failed write of the exported file,
     /// until the next thing that the artist does.
     pub fn has_export_failed(&self) -> bool {
         self.has_export_failed
