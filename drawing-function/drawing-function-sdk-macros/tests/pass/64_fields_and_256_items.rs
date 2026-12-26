@@ -1,7 +1,7 @@
 use drawing_function_sdk::{Arguments, Choice};
 
 #[derive(Arguments)]
-#[drawing_function(name = "星", plugin_version = 1)]
+#[drawing_function(namespace = "example", name = "星", plugin_version = 1)]
 struct Star {
     #[field(label = "数", min = 1, max = 3, default = 2)]
     field0: i32,

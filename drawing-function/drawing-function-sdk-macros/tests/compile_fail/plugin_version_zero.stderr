@@ -1,5 +1,5 @@
 error: the plugin version is 1 or more
- --> tests/compile_fail/plugin_version_zero.rs:4:49
+ --> tests/compile_fail/plugin_version_zero.rs:4:72
   |
-4 | #[drawing_function(name = "星", plugin_version = 0)]
-  |                                                  ^
+4 | #[drawing_function(namespace = "example", name = "星", plugin_version = 0)]
+  |                                                                         ^

@@ -1,7 +1,7 @@
 use drawing_function_sdk::{Arguments, Choice, Color, Seed};
 
 #[derive(Arguments)]
-#[drawing_function(name = "星", plugin_version = 1)]
+#[drawing_function(namespace = "example", name = "星", plugin_version = 1)]
 struct Star {
     points: i32,
 }

@@ -6,6 +6,7 @@ use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Messa
 
 #[derive(Arguments)]
 #[drawing_function(
+    namespace = "example",
     name(ja = "見本 \"Sample\"", en = "Sample \"見本\""),
     description(en = "A sample for the tests.", ja = "テスト用の\\見本です。"),
     plugin_version = 2

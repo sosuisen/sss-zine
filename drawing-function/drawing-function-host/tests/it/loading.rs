@@ -33,7 +33,7 @@ fn does_not_load_a_plugin_without_metadata() {
 #[test]
 fn does_not_load_a_plugin_of_an_unknown_api_version() {
     let next = plugin(
-        r#"{"api_version":2,"name":[{"language":"en","text":"Next"}],"description":[]}"#,
+        r#"{"api_version":2,"namespace":"example","name":[{"language":"en","text":"Next"}],"description":[]}"#,
         EXPORTS,
     );
 

@@ -33,3 +33,5 @@ pub const SVG_IMAGE_WEIGHT: u32 = 400;
 pub const FRAME_SIZE_MIN: f64 = 1.;
 /// The largest width and the largest height of a frame, in pixels of the sheet.
 pub const FRAME_SIZE_MAX: f64 = 16384.;
+/// The bytes of a namespace.
+pub const NAMESPACE_BYTES: usize = 39;

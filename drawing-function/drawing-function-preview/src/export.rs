@@ -1,12 +1,15 @@
 //! The export of the plugin file into the plugin folder of the app.
 
 use std::{
+    ffi::OsStr,
     fmt,
     io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::{ChildStderr, Command, Stdio},
     sync::Arc,
 };
+
+use drawing_function_api::is_namespace;
 
 use crate::model::{accepts_destination, destination_folder, last_lines};
 
@@ -43,8 +46,9 @@ impl Exporter {
 
     /// Returns the exporter of the package `package` in the folder `manifest_dir`.
     ///
-    /// It runs `cargo wasm` in `manifest_dir`. Then it copies `dist/<package>.wasm` into the
-    /// destination under `plugin_folder`.
+    /// It runs `cargo wasm` in `manifest_dir`. Then it copies the plugin file of the package,
+    /// `dist/<namespace>.<package>.wasm`, into the destination under `plugin_folder`. The
+    /// namespace is the one that `cargo wasm` gave the file.
     #[must_use]
     pub fn of_package(manifest_dir: &Path, package: &str, plugin_folder: PathBuf) -> Self {
         let (manifest_dir, package) = (manifest_dir.to_path_buf(), package.to_owned());
@@ -52,7 +56,7 @@ impl Exporter {
         Self::new(plugin_folder, move |subfolder| {
             build(&manifest_dir)?;
             copy(
-                &manifest_dir.join("dist").join(format!("{package}.wasm")),
+                &built_file(&manifest_dir.join("dist"), &package)?,
                 &destination_folder(&root, subfolder),
             )
         })
@@ -124,6 +128,29 @@ fn build(manifest_dir: &Path) -> Result<(), String> {
             last_lines(&errors, KEPT_LINES)
         ))
     }
+}
+
+fn built_file(dist: &Path, package: &str) -> Result<PathBuf, String> {
+    let ending = format!(".{package}.wasm");
+    let has_a_namespace = |path: &PathBuf| {
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .and_then(|name| name.strip_suffix(&ending))
+            .is_some_and(is_namespace)
+    };
+    std::fs::read_dir(dist)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(has_a_namespace)
+        .min()
+        .ok_or_else(|| {
+            format!(
+                "Cannot find the plugin file {}",
+                dist.join(format!("*{ending}")).display()
+            )
+        })
 }
 
 fn pass_on(errors: ChildStderr) -> String {

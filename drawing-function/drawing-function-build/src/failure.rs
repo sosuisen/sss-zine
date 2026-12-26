@@ -3,9 +3,12 @@ use std::fmt;
 use drawing_function_api::{Argument, FrameSize, SvgProblem, Value, localized_text};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
-/// Why the build command wrote no plugin file.
+/// Why the build command failed.
 #[derive(Debug)]
 pub enum Failure {
+    /// The output folder could not be read, or a `.wasm` file of an earlier build could not
+    /// be removed from it.
+    Clean(std::io::Error),
     /// Cargo could not be started.
     Start(std::io::Error),
     /// Cargo did not build the package.
@@ -27,8 +30,17 @@ pub enum Failure {
         /// What the host answered.
         failure: DrawFailure,
     },
+    /// The namespace of the plugin is not the owner of its repository on GitHub.
+    Owner {
+        /// The namespace of the plugin.
+        namespace: String,
+        /// The owner of the repository, in lower case.
+        owner: String,
+    },
     /// The plugin file could not be written.
     Write(std::io::Error),
+    /// The plugin version could not be written to the output file of GitHub Actions.
+    Output(std::io::Error),
 }
 
 impl From<(Vec<Argument>, Option<FrameSize>, DrawFailure)> for Failure {
@@ -146,6 +158,10 @@ fn draw(
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Clean(error) => write!(
+                formatter,
+                "the `.wasm` files of earlier builds were not removed from `dist`: {error}"
+            ),
             Self::Start(error) => write!(formatter, "cargo could not be started: {error}"),
             Self::Cargo => write!(formatter, "cargo did not build the package"),
             Self::NoPlugin => write!(
@@ -164,7 +180,16 @@ impl fmt::Display for Failure {
                 frame,
                 failure,
             } => draw(formatter, arguments, *frame, failure),
+            Self::Owner { namespace, owner } => write!(
+                formatter,
+                "the namespace is `{namespace}`, but the owner of the repository on GitHub is \
+                 `{owner}`; write the owner as the `namespace` of `#[drawing_function(...)]`"
+            ),
             Self::Write(error) => write!(formatter, "the plugin file was not written: {error}"),
+            Self::Output(error) => write!(
+                formatter,
+                "the plugin version was not written to the output file of GitHub Actions: {error}"
+            ),
         }
     }
 }

@@ -1,5 +1,5 @@
 error: a drawing function needs `plugin_version`
  --> tests/compile_fail/function_without_a_plugin_version.rs:4:1
   |
-4 | #[drawing_function(name = "星")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+4 | #[drawing_function(namespace = "example", name = "星")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

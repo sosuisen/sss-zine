@@ -68,8 +68,8 @@ pub trait Draw {
 /// A crate calls it once, at the root of the crate. It also gives the type the fixed name
 /// `DrawingFunction`, so the type itself must have another name.
 ///
-/// The crate does not compile when the name, the description or the plugin version breaks a
-/// rule of the API.
+/// The crate does not compile when the namespace, the name, the description or the plugin
+/// version breaks a rule of the API.
 // rustfmt cannot read the call of `export_guest!`, and it moves that line on every run.
 #[rustfmt::skip]
 #[macro_export]
@@ -79,6 +79,7 @@ macro_rules! export {
         pub type DrawingFunction = $plugin;
 
         const _: () = $crate::metadata::check(
+            <$plugin as $crate::Arguments>::NAMESPACE,
             <$plugin as $crate::Arguments>::NAME,
             <$plugin as $crate::Arguments>::DESCRIPTION,
             <$plugin as $crate::Arguments>::PLUGIN_VERSION,
@@ -87,6 +88,7 @@ macro_rules! export {
         #[cfg(target_arch = "wasm32")]
         const _: () = {
             const LENGTH: usize = $crate::metadata::length(
+                <$plugin as $crate::Arguments>::NAMESPACE,
                 <$plugin as $crate::Arguments>::NAME,
                 <$plugin as $crate::Arguments>::DESCRIPTION,
             );
@@ -94,6 +96,7 @@ macro_rules! export {
             #[unsafe(link_section = "sosuisha:drawing-function")]
             #[used]
             static METADATA: [u8; LENGTH] = $crate::metadata::bytes(
+                <$plugin as $crate::Arguments>::NAMESPACE,
                 <$plugin as $crate::Arguments>::NAME,
                 <$plugin as $crate::Arguments>::DESCRIPTION,
             );

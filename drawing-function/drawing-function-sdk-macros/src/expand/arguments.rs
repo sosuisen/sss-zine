@@ -1,11 +1,12 @@
 use drawing_function_api::{
-    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, limits,
+    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, is_namespace,
+    limits,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
-use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Result, Type};
+use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, LitStr, Result, Type};
 
 use super::label::Label;
 use super::literal;
@@ -127,7 +128,10 @@ fn single<'a>(attributes: &'a [Attribute], name: &str, missing: Error) -> Result
     }
 }
 
+const FUNCTION_KEYS: [&str; 4] = ["namespace", "name", "description", "plugin_version"];
+
 struct Function {
+    namespace: LitStr,
     name: Label,
     description: Option<Label>,
     plugin_version: u32,
@@ -137,7 +141,7 @@ struct Function {
 fn function(input: &DeriveInput) -> Result<Function> {
     let missing = Error::new(
         input.ident.span(),
-        "the struct needs `#[drawing_function(name = \"...\", plugin_version = 1)]`",
+        "the struct needs `#[drawing_function(namespace = \"...\", name = \"...\", plugin_version = 1)]`",
     );
     let attribute = single(&input.attrs, "drawing_function", missing)?;
     let (entries, labels) = entries(
@@ -146,7 +150,7 @@ fn function(input: &DeriveInput) -> Result<Function> {
     )?;
     if let Some(entry) = entries
         .iter()
-        .find(|entry| !["name", "description", "plugin_version"].contains(&&*entry.key.to_string()))
+        .find(|entry| !FUNCTION_KEYS.contains(&&*entry.key.to_string()))
     {
         return Err(Error::new(
             entry.key.span(),
@@ -160,9 +164,11 @@ fn function(input: &DeriveInput) -> Result<Function> {
     };
     let version = required("plugin_version")?;
     required("name")?;
+    let namespace = literal::string(required("namespace")?)?;
     let (name, description): (Vec<_>, Vec<_>) =
         labels.into_iter().partition(|(key, _)| key == "name");
     Ok(Function {
+        namespace,
         name: label_of(name, &entries, "name")?.expect("the name is required"),
         description: label_of(description, &entries, "description")?,
         plugin_version: literal::unsigned(version)?,
@@ -187,6 +193,15 @@ fn check_texts(label: &Label, empty: &str) -> Result<()> {
 }
 
 fn check_function(function: &Function) -> Result<()> {
+    if !is_namespace(&function.namespace.value()) {
+        return Err(Error::new_spanned(
+            &function.namespace,
+            format!(
+                "a namespace has 1 to {} lower-case letters, digits and `-`, and no `-` at its start or its end",
+                limits::NAMESPACE_BYTES
+            ),
+        ));
+    }
     check_texts(
         &function.name,
         "the name of a drawing function is not empty",
@@ -509,6 +524,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
     let sdk = quote!(::drawing_function_sdk);
     let ident = &input.ident;
+    let namespace = &function.namespace;
     let name = function.name.constant(&sdk);
     let description = function
         .description
@@ -519,6 +535,7 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let names = names(input, &fields, &sdk);
     Ok(quote! {
         impl #sdk::Arguments for #ident {
+            const NAMESPACE: &'static str = #namespace;
             const NAME: &'static [#sdk::Text] = #name;
             const DESCRIPTION: &'static [#sdk::Text] = #description;
             const PLUGIN_VERSION: u32 = #plugin_version;

@@ -1,0 +1,5 @@
+error: expected a string literal
+ --> tests/compile_fail/function_namespace_not_a_string.rs:4:32
+  |
+4 | #[drawing_function(namespace = 1, name = "星", plugin_version = 1)]
+  |                                ^

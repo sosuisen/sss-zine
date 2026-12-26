@@ -32,6 +32,7 @@ const TEXT: u8 = 6;
 struct Embedded<const CASE: u8>;
 
 impl<const CASE: u8> Arguments for Embedded<CASE> {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("en", "embedded")];
     const DESCRIPTION: &'static [Text] =
         &[Text::new("en", "画像を埋め込んだ絵を返す描画関数です。")];

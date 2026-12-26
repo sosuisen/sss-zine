@@ -1,6 +1,6 @@
 //! The metadata of a plugin file, made when the plugin is compiled.
 
-use drawing_function_api::{API_VERSION, limits};
+use drawing_function_api::{API_VERSION, is_namespace, limits};
 
 use crate::Text;
 
@@ -66,7 +66,8 @@ const fn put_escaped<const N: usize>(
 }
 
 const START: &[u8] = br#"{"api_version":"#;
-const NAME: &[u8] = br#","name":"#;
+const NAMESPACE: &[u8] = br#","namespace":""#;
+const NAME: &[u8] = br#"","name":"#;
 const DESCRIPTION: &[u8] = br#","description":"#;
 const END: &[u8] = b"}";
 const LANGUAGE: &[u8] = br#"{"language":""#;
@@ -109,9 +110,11 @@ const fn put_list<const N: usize>(out: [u8; N], to: usize, texts: &[Text]) -> ([
 
 /// Returns the length of the metadata in bytes.
 #[must_use]
-pub const fn length(name: &[Text], description: &[Text]) -> usize {
+pub const fn length(namespace: &str, name: &[Text], description: &[Text]) -> usize {
     START.len()
         + VERSION.len()
+        + NAMESPACE.len()
+        + escaped_length(namespace)
         + NAME.len()
         + list_length(name)
         + DESCRIPTION.len()
@@ -123,11 +126,17 @@ pub const fn length(name: &[Text], description: &[Text]) -> usize {
 ///
 /// # Panics
 ///
-/// Panics when `N` is smaller than [`length`] of the same name and description.
+/// Panics when `N` is smaller than [`length`] of the same namespace, name and description.
 #[must_use]
-pub const fn bytes<const N: usize>(name: &[Text], description: &[Text]) -> [u8; N] {
+pub const fn bytes<const N: usize>(
+    namespace: &str,
+    name: &[Text],
+    description: &[Text],
+) -> [u8; N] {
     let (out, to) = put([0; N], 0, START);
     let (out, to) = put(out, to, &VERSION);
+    let (out, to) = put(out, to, NAMESPACE);
+    let (out, to) = put_escaped(out, to, namespace);
     let (out, to) = put(out, to, NAME);
     let (out, to) = put_list(out, to, name);
     let (out, to) = put(out, to, DESCRIPTION);
@@ -153,14 +162,20 @@ const fn texts_fit(texts: &[Text]) -> bool {
     true
 }
 
-/// Stops when the name, the description or the plugin version breaks a rule of the API.
+/// Stops when the namespace, the name, the description or the plugin version breaks a rule of
+/// the API.
 ///
 /// # Panics
 ///
-/// Panics when the name has no text, when a text of the name or the description is empty,
-/// when the name or the description has more texts than the limit of the API, when a tag or
-/// a text is longer than the limit of the API, or when the plugin version is 0.
-pub const fn check(name: &[Text], description: &[Text], plugin_version: u32) {
+/// Panics when the namespace is not one of the API, when the name has no text, when a text of
+/// the name or the description is empty, when the name or the description has more texts than
+/// the limit of the API, when a tag or a text is longer than the limit of the API, or when the
+/// plugin version is 0.
+pub const fn check(namespace: &str, name: &[Text], description: &[Text], plugin_version: u32) {
+    assert!(
+        is_namespace(namespace),
+        "the namespace of a drawing function has 1 to 39 lower-case letters, digits and hyphens, and no hyphen at its start or its end"
+    );
     assert!(
         !name.is_empty() && texts_fit(name),
         "the name of a drawing function has 1 to 16 texts, each not empty, of at most 1024 bytes"

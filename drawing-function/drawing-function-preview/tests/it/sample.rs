@@ -12,6 +12,7 @@ pub struct Sample {
 }
 
 impl Arguments for Sample {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("ja", "見本"), Text::new("en", "Sample")];
     const DESCRIPTION: &'static [Text] = &[
         Text::new("ja", "テストのための描画関数です。"),
@@ -155,6 +156,7 @@ impl Draw for Sample {
 pub struct Broken;
 
 impl Arguments for Broken {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("en", "broken")];
     const DESCRIPTION: &'static [Text] = &[Text::new("en", "こわれた描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
@@ -185,6 +187,7 @@ impl Draw for Broken {
 pub struct Thin;
 
 impl Arguments for Thin {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("en", "thin")];
     const DESCRIPTION: &'static [Text] = &[Text::new("en", "とても横長の絵を返す描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
@@ -213,6 +216,7 @@ pub struct Wide;
 pub const WIDE_LABEL: &str = "とても長い名前を持つ、整数のフィールドのラベルです";
 
 impl Arguments for Wide {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("en", "wide")];
     const DESCRIPTION: &'static [Text] = &[Text::new("en", "ラベルと範囲が長い描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
@@ -254,6 +258,7 @@ pub fn length_color(length: f64) -> [u8; 3] {
 }
 
 impl Arguments for Framed {
+    const NAMESPACE: &'static str = "example";
     const NAME: &'static [Text] = &[Text::new("en", "framed")];
     const DESCRIPTION: &'static [Text] = &[Text::new(
         "en",
