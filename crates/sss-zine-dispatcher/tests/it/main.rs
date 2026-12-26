@@ -8,7 +8,7 @@ use std::{
 };
 
 use sss_zine_core::{
-    BackgroundImageChoice, Event, ImageSelectedEvent, Leave, ObjectGeometry, OpenFailure,
+    BackgroundImageChoice, Event, ExportKind, ImageSelectedEvent, Leave, ObjectGeometry, OpenFailure,
     ResizeHandle, ScreenEffect, SelectedEvent, Selection, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -340,17 +340,30 @@ fn cancelled_save_writes_no_file() {
     assert_eq!(files, ["settings.json"]);
 }
 
-// 「書き出す」が押されると、書き出す場所を尋ねるエフェクトが、呼んだ側に返る。場所が選ばれると、台紙をPNGに描くエフェクトが、呼んだ側に返る。どちらでも、ファイルは書かれない。
+// 書き出しの種類が選ばれると、書き出す場所を尋ねるエフェクトが、呼んだ側に返る。場所が選ばれると、台紙をPNGに描くエフェクトが、呼んだ側に返る。どちらでも、ファイルは書かれない。
 #[test]
 fn export_effects_of_the_screen_go_back_to_the_caller() {
     let dir = TempDir::new().unwrap();
     let (mut store, dispatcher) = start_with_sheet(dir.path());
     let path = dir.path().join("sample.png");
 
-    let asked = dispatcher.dispatch(&mut store, Event::ExportPressed);
-    let drawn = dispatcher.dispatch(&mut store, Event::ExportPathChosen(path.clone()));
+    let kind = ExportKind::Png;
+    let asked = dispatcher.dispatch(&mut store, Event::ExportPressed(kind));
+    let drawn = dispatcher.dispatch(
+        &mut store,
+        Event::ExportPathChosen {
+            kind,
+            path: path.clone(),
+        },
+    );
 
-    assert_eq!(asked, [ScreenEffect::AskExportPath { default_name: None }]);
+    assert_eq!(
+        asked,
+        [ScreenEffect::AskExportPath {
+            kind,
+            default_name: None
+        }]
+    );
     let sheet = store.model().sheet().unwrap().clone();
     assert_eq!(drawn, [ScreenEffect::DrawSheetPng { sheet, path }]);
     assert_eq!(file_names(dir.path()), ["settings.json"]);

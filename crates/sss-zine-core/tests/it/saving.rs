@@ -6,7 +6,7 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
+    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
     TextSelectedEvent, Zoom,
 };
 use sss_zine_document::{
@@ -499,7 +499,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
             model.handle(Event::SavePressed);
         }),
         ("export", |model| {
-            model.handle(Event::ExportPressed);
+            model.handle(Event::ExportPressed(ExportKind::Png));
         }),
         ("sheet size", |model| {
             model.handle(Event::SheetSizeChanged(SheetSize::new(300, 200).unwrap()));

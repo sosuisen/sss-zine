@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
+    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
     TextSelectedEvent,
 };
 use sss_zine_document::{FontSize, RgbColor, SheetSize};
@@ -119,7 +119,7 @@ fn operations_that_keep_the_sheet() -> Vec<(&'static str, Operation)> {
             model.handle(Event::OpenCancelled);
         }),
         ("export", |model| {
-            model.handle(Event::ExportPressed);
+            model.handle(Event::ExportPressed(ExportKind::Png));
         }),
         ("cancel save", |model| {
             model.handle(Event::SaveCancelled);
