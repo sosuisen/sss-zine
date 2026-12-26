@@ -12,6 +12,7 @@ mod look;
 mod measuring;
 mod oikomi;
 mod orientation;
+mod pdf;
 mod png;
 mod right_to_left;
 mod sheet;

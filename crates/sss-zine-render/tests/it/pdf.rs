@@ -1,0 +1,179 @@
+use sss_zine_document::{Frame, Object, Sheet, WritingMode};
+use sss_zine_render::{RenderedPdf, render_sheet_pdf, render_sheet_png};
+
+use super::support::{
+    RED, drawing_object, image_object, plain, plain_image, sheet_of, text_object,
+};
+
+fn text_of(rendered: &RenderedPdf) -> String {
+    String::from_utf8_lossy(rendered.pdf()).into_owned()
+}
+
+fn count(rendered: &RenderedPdf, part: &str) -> usize {
+    text_of(rendered).matches(part).count()
+}
+
+fn heavy_svg() -> String {
+    let mut svg = String::from(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">"#,
+    );
+    for index in 0..900 {
+        let (x, y) = ((index % 30) * 10, (index / 30) * 10);
+        svg.push_str(&format!(
+            r#"<rect x="{x}" y="{y}" width="8" height="8" fill="green"/>"#
+        ));
+    }
+    svg.push_str("</svg>");
+    svg
+}
+
+fn text_with_font(id: u64, family: Option<&str>) -> Object {
+    let mut text = text_object(
+        id,
+        Frame::whole(10, 10, 80, 30),
+        20,
+        WritingMode::HorizontalTb,
+        "あ",
+    );
+    text.set_font_family(family.map(str::to_owned));
+    Object::Text(text)
+}
+
+// 台紙は、1ページのPDFになる。
+#[test]
+fn sheet_becomes_a_pdf_of_one_page() {
+    let rendered = render_sheet_pdf(&sheet_of(480, 420, Vec::new()));
+
+    assert!(rendered.pdf().starts_with(b"%PDF-"));
+    assert_eq!(count(&rendered, "/Type /Page\n"), 1);
+    assert_eq!(count(&rendered, "/Count 1\n"), 1);
+}
+
+// ページの大きさは、台紙のピクセルの寸法を、台紙のdpiでptにした値である。規定値でない台紙は144dpiなので、1pxが0.5ptになる。A4の規定値はA4の大きさに、はがきの規定値は、288dpiで、はがきの大きさになる。横置きでも同じである。
+#[test]
+fn page_has_the_size_of_the_sheet_at_its_dpi() {
+    for (width, height, page) in [
+        (480, 420, "[0 0 240 210]"),
+        (1192, 1684, "[0 0 596 842]"),
+        (1684, 1192, "[0 0 842 596]"),
+        (1134, 1678, "[0 0 283.5 419.5]"),
+        (1678, 1134, "[0 0 419.5 283.5]"),
+        (1200, 1600, "[0 0 600 800]"),
+    ] {
+        let rendered = render_sheet_pdf(&sheet_of(width, height, Vec::new()));
+
+        assert_eq!(
+            count(&rendered, &format!("/MediaBox {page}\n")),
+            1,
+            "{width}x{height}: {}",
+            text_of(&rendered)
+        );
+    }
+}
+
+// 同じ台紙からは、いつも同じバイト列ができる。PDFには、日時も、作った道具のほかのメタデータも入らない。
+#[test]
+fn same_sheet_gives_the_same_bytes_without_a_date() {
+    let sheet = || {
+        sheet_of(
+            480,
+            420,
+            vec![
+                plain_image(1, Frame::whole(10, 10, 50, 50), RED),
+                text_with_font(2, None),
+            ],
+        )
+    };
+
+    let first = render_sheet_pdf(&sheet());
+    let second = render_sheet_pdf(&sheet());
+
+    assert_eq!(first.pdf(), second.pdf());
+    for key in ["/CreationDate", "/ModDate", "/Title", "/Author"] {
+        assert_eq!(count(&first, key), 0, "{key}");
+    }
+}
+
+// 文字は、画像ではなく、フォントを埋め込んだ文字として入る。
+#[test]
+fn text_is_in_the_pdf_as_text_with_its_font() {
+    let rendered = render_sheet_pdf(&sheet_of(100, 80, vec![text_with_font(1, None)]));
+
+    assert!(count(&rendered, "/Type /Font\n") >= 1);
+    assert!(count(&rendered, "/FontDescriptor") >= 1);
+    assert_eq!(count(&rendered, "/Subtype /Image"), 0);
+}
+
+// 軽い描画オブジェクトも、重い描画オブジェクトも、PDFには画像ではなくベクターで入る。PNGの書き出しは、変わらない。
+#[test]
+fn light_and_heavy_drawing_objects_are_vectors_in_the_pdf() {
+    let light = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="green"/></svg>"#;
+    for svg in [light.to_owned(), heavy_svg()] {
+        let sheet = sheet_of(
+            400,
+            400,
+            vec![drawing_object(1, Frame::whole(20, 20, 300, 300), &svg)],
+        );
+        let empty = render_sheet_pdf(&sheet_of(400, 400, Vec::new()));
+
+        let rendered = render_sheet_pdf(&sheet);
+
+        assert_eq!(count(&rendered, "/Subtype /Image"), 0);
+        assert!(rendered.pdf().len() > empty.pdf().len());
+        assert!(render_sheet_png(&sheet, 1.).is_ok());
+    }
+}
+
+// 画像のオブジェクトは、枠が小さくても、元のピクセルの数のまま入る。
+#[test]
+fn image_object_keeps_its_own_pixels_in_a_smaller_frame() {
+    let image = image_object(1, Frame::whole(10, 10, 20, 15), &plain(200, 150, RED));
+
+    let rendered = render_sheet_pdf(&sheet_of(100, 80, vec![image]));
+
+    assert_eq!(count(&rendered, "/Subtype /Image"), 1);
+    assert_eq!(count(&rendered, "/Width 200\n"), 1);
+    assert_eq!(count(&rendered, "/Height 150\n"), 1);
+}
+
+// 非表示のオブジェクトは、PDFに入らない。
+#[test]
+fn hidden_object_is_not_in_the_pdf() {
+    let mut hidden = plain_image(1, Frame::whole(10, 10, 50, 50), RED);
+    hidden.set_visible(false);
+
+    let rendered = render_sheet_pdf(&sheet_of(100, 80, vec![hidden]));
+
+    assert_eq!(count(&rendered, "/Subtype /Image"), 0);
+}
+
+// 機械にないフォントの名前は、PNGの書き出しと同じに、名前の順に、1つずつ知らされる。そのフォントの文字は、既定のフォントで入る。
+#[test]
+fn fonts_that_the_machine_does_not_have_are_reported_as_the_png_export_does() {
+    let sheet: Sheet = sheet_of(
+        100,
+        80,
+        vec![
+            text_with_font(1, Some("No Such Font 4d1f B")),
+            text_with_font(2, Some("No Such Font 4d1f A")),
+            text_with_font(3, None),
+        ],
+    );
+
+    let rendered = render_sheet_pdf(&sheet);
+
+    assert_eq!(
+        rendered.missing_fonts(),
+        ["No Such Font 4d1f A", "No Such Font 4d1f B"]
+    );
+    let with_default_font = render_sheet_pdf(&sheet_of(
+        100,
+        80,
+        (1..=3).map(|id| text_with_font(id, None)).collect(),
+    ));
+    assert_eq!(rendered.pdf(), with_default_font.pdf());
+    assert_eq!(
+        render_sheet_pdf(&sheet_of(100, 80, Vec::new())).missing_fonts(),
+        [""; 0]
+    );
+}
