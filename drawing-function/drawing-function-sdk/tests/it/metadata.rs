@@ -187,3 +187,10 @@ fn a_language_tag_of_the_description_longer_than_1024_bytes_stops_at_the_check()
 fn the_plugin_version_zero_stops_at_the_check() {
     check(STAR, &[], 0);
 }
+
+// 値の決まりに合わない名前空間は、確かめで止まる。
+#[test]
+#[should_panic(expected = "namespace")]
+fn a_namespace_that_breaks_the_rule_stops_at_the_check() {
+    check("Sosuisen", STAR, &[], 1);
+}
