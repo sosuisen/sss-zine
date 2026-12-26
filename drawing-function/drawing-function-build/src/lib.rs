@@ -7,6 +7,7 @@ mod check;
 mod failure;
 mod github;
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -63,17 +64,21 @@ pub fn write_checked(
 }
 
 fn clean(dist: &Path) -> Result<(), Failure> {
-    let Ok(entries) = std::fs::read_dir(dist) else {
-        return Ok(());
+    let entries = match std::fs::read_dir(dist) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(Failure::Clean(error)),
     };
-    entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "wasm")
-        })
-        .try_for_each(|path| std::fs::remove_file(path).map_err(Failure::Clean))
+    for entry in entries {
+        let path = entry.map_err(Failure::Clean)?.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "wasm")
+        {
+            std::fs::remove_file(path).map_err(Failure::Clean)?;
+        }
+    }
+    Ok(())
 }
 
 /// Returns the plugin file of the package in `manifest_dir`, built, checked and written to
@@ -84,9 +89,9 @@ fn clean(dist: &Path) -> Result<(), Failure> {
 ///
 /// # Errors
 ///
-/// Returns the reason when a `.wasm` file cannot be removed, when the build fails, when the
-/// plugin does not pass a check, when `owner` is not the namespace, or when the file cannot
-/// be written. See [`write_checked`] for `owner`.
+/// Returns the reason when `dist` cannot be read, when a `.wasm` file cannot be removed, when
+/// the build fails, when the plugin does not pass a check, when `owner` is not the namespace,
+/// or when the file cannot be written. See [`write_checked`] for `owner`.
 ///
 /// # Panics
 ///
@@ -98,7 +103,9 @@ pub fn build(
     owner: Option<&str>,
 ) -> Result<Built, Failure> {
     clean(dist)?;
-    write_checked(&component(manifest_dir)?, package, dist, owner)
+    write_checked(&component(manifest_dir)?, package, dist, owner).inspect_err(|_| {
+        let _ = clean(dist);
+    })
 }
 
 /// Returns the exit code of the build command for the package in `manifest_dir`.
@@ -119,6 +126,7 @@ pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
 /// It builds and checks the plugin, and writes it to the `dist` folder of the package.
 /// It fails when the owner of the repository is not the namespace of the plugin.
 /// It adds the line `plugin_version=<plugin version>` to the output file of the step.
+/// When it fails, the `dist` folder holds no plugin file.
 /// It prints the place of the file and the number of draw checks, or the reason of the failure.
 ///
 /// # Panics
@@ -127,8 +135,14 @@ pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
 pub fn run_in(manifest_dir: &str, package: &str, github: &Github) -> ExitCode {
     let manifest_dir = Path::new(manifest_dir);
     let dist = manifest_dir.join("dist");
-    let built = build(manifest_dir, package, &dist, github.owner.as_deref())
-        .and_then(|built| github.tell(&built).map(|()| built));
+    let built = build(manifest_dir, package, &dist, github.owner.as_deref()).and_then(|built| {
+        github
+            .tell(&built)
+            .inspect_err(|_| {
+                let _ = clean(&dist);
+            })
+            .map(|()| built)
+    });
     match built {
         Ok(Built { path, checked }) => {
             println!(

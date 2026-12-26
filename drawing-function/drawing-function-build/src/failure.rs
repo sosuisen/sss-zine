@@ -3,10 +3,11 @@ use std::fmt;
 use drawing_function_api::{Argument, FrameSize, SvgProblem, Value, localized_text};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
-/// Why the build command wrote no plugin file.
+/// Why the build command failed.
 #[derive(Debug)]
 pub enum Failure {
-    /// A `.wasm` file of an earlier build could not be removed from the output folder.
+    /// The output folder could not be read, or a `.wasm` file of an earlier build could not
+    /// be removed from it.
     Clean(std::io::Error),
     /// Cargo could not be started.
     Start(std::io::Error),
@@ -159,7 +160,7 @@ impl fmt::Display for Failure {
         match self {
             Self::Clean(error) => write!(
                 formatter,
-                "a `.wasm` file of an earlier build was not removed: {error}"
+                "the `.wasm` files of earlier builds were not removed from `dist`: {error}"
             ),
             Self::Start(error) => write!(formatter, "cargo could not be started: {error}"),
             Self::Cargo => write!(formatter, "cargo did not build the package"),

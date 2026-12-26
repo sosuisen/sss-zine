@@ -139,9 +139,9 @@ fn a_build_that_fails_gives_the_error_output_of_cargo_and_copies_nothing() {
     assert!(!scene.plugins.exists());
 }
 
-// cargo wasmが成功しても、distにファイルがなければ、コピーの失敗が理由として返る。
+// cargo wasmが成功しても、distにプラグインのファイルがなければ、見つからないことが理由として返り、何もコピーされない。
 #[test]
-fn a_build_that_leaves_no_file_gives_the_copy_error() {
+fn a_build_that_leaves_no_plugin_file_gives_the_reason_and_copies_nothing() {
     let scene = scene("export-no-file", SUCCEEDS);
 
     let reason = scene.exporter("export-no-file").export("").unwrap_err();
@@ -151,7 +151,7 @@ fn a_build_that_leaves_no_file_gives_the_copy_error() {
         reason,
         format!("Cannot find the plugin file {}", file.display())
     );
-    assert!(!scene.plugins.join("example.export-no-file.wasm").exists());
+    assert!(!scene.plugins.exists());
 }
 
 // エクスポート先のフォルダーを作れないときは、その失敗が理由として返る。

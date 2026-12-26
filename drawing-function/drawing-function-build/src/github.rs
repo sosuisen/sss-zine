@@ -25,7 +25,7 @@ impl Github {
     pub fn read(variable: impl Fn(&str) -> Option<OsString>) -> Self {
         let set = |name| variable(name).filter(|value| !value.is_empty());
         Self {
-            owner: set(OWNER).and_then(|owner| owner.into_string().ok()),
+            owner: set(OWNER).map(|owner| owner.to_string_lossy().into_owned()),
             output: set(OUTPUT).map(PathBuf::from),
         }
     }

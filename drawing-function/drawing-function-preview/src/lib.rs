@@ -37,8 +37,7 @@ pub fn run<T: Arguments + Draw>() {
 /// It returns when the window closes. `manifest_dir` is the folder of the package of the
 /// plugin, and `package` is its name: pass `env!("CARGO_MANIFEST_DIR")` and
 /// `env!("CARGO_PKG_NAME")`. The Export button runs `cargo wasm` in that folder. Then it
-/// copies `dist/<namespace>.<package>.wasm` into the plugin folder of the app. The namespace
-/// is [`Arguments::NAMESPACE`].
+/// copies `dist/<namespace>.<package>.wasm` into the plugin folder of the app.
 ///
 /// # Panics
 ///
@@ -46,7 +45,6 @@ pub fn run<T: Arguments + Draw>() {
 pub fn run_in<T: Arguments + Draw>(manifest_dir: &str, package: &str) {
     open::<T>(Some(Exporter::of_package(
         Path::new(manifest_dir),
-        T::NAMESPACE,
         package,
         export::plugin_folder(),
     )));
