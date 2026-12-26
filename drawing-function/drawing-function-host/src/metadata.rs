@@ -23,7 +23,6 @@ pub struct Metadata {
 #[derive(Deserialize)]
 struct Section {
     api_version: u32,
-    #[serde(default)]
     namespace: String,
     name: Vec<Text>,
     description: Vec<Text>,

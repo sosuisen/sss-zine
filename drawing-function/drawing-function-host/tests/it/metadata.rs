@@ -8,7 +8,9 @@ fn text(metadata: &str) -> Result<Metadata, PluginProblem> {
 }
 
 fn json(name: &str, description: &str) -> String {
-    format!(r#"{{"api_version":1,"name":{name},"description":{description}}}"#)
+    format!(
+        r#"{{"api_version":1,"namespace":"example","name":{name},"description":{description}}}"#
+    )
 }
 
 fn texts(pairs: &[(&str, &str)]) -> String {
@@ -26,7 +28,7 @@ fn reads_the_metadata_of_a_plugin() {
         read_metadata(PROBE),
         Ok(Metadata {
             api_version: 1,
-            namespace: String::new(),
+            namespace: "example".to_string(),
             name: vec![
                 Localized::new("en", "Probe"),
                 Localized::new("ja", "プローブ"),
@@ -51,7 +53,7 @@ fn reads_the_name_and_the_description_as_lists_of_texts_in_each_language() {
         metadata,
         Ok(Metadata {
             api_version: 1,
-            namespace: String::new(),
+            namespace: "example".to_string(),
             name: vec![Localized::new("en", "Star"), Localized::new("ja", "星")],
             description: vec![
                 Localized::new("ja-JP", "星を描きます。"),
@@ -85,14 +87,14 @@ fn rejects_a_plugin_without_a_namespace() {
 #[test]
 fn ignores_the_keys_that_the_api_does_not_name() {
     let metadata = text(
-        r#"{"api_version":1,"name":[{"language":"ja","text":"星","x":1}],"description":[],"author":"x"}"#,
+        r#"{"api_version":1,"namespace":"example","name":[{"language":"ja","text":"星","x":1}],"description":[],"author":"x"}"#,
     );
 
     assert_eq!(
         metadata,
         Ok(Metadata {
             api_version: 1,
-            namespace: String::new(),
+            namespace: "example".to_string(),
             name: vec![Localized::new("ja", "星")],
             description: Vec::new(),
         })
@@ -103,7 +105,7 @@ fn ignores_the_keys_that_the_api_does_not_name() {
 #[test]
 fn reads_the_metadata_of_an_unknown_api_version() {
     let metadata =
-        text(r#"{"api_version":2,"name":[{"language":"en","text":"Next"}],"description":[]}"#)
+        text(r#"{"api_version":2,"namespace":"example","name":[{"language":"en","text":"Next"}],"description":[]}"#)
             .unwrap();
 
     assert_eq!(metadata.api_version, 2);
@@ -137,11 +139,11 @@ fn rejects_metadata_that_does_not_fit_the_table() {
         String::new(),
         "star".to_string(),
         "[1]".to_string(),
-        format!(r#"{{"api_version":1,"name":{name}}}"#),
-        r#"{"api_version":1,"description":[]}"#.to_string(),
+        format!(r#"{{"api_version":1,"namespace":"example","name":{name}}}"#),
+        r#"{"api_version":1,"namespace":"example","description":[]}"#.to_string(),
         format!(r#"{{"name":{name},"description":[]}}"#),
-        format!(r#"{{"api_version":"1","name":{name},"description":[]}}"#),
-        format!(r#"{{"api_version":-1,"name":{name},"description":[]}}"#),
+        format!(r#"{{"api_version":"1","namespace":"example","name":{name},"description":[]}}"#),
+        format!(r#"{{"api_version":-1,"namespace":"example","name":{name},"description":[]}}"#),
         json("7", "[]"),
         json(r#""N""#, "[]"),
         json(&name, r#""""#),
@@ -237,7 +239,7 @@ fn reads_only_the_section_of_a_core_module_of_the_component() {
 #[test]
 fn rejects_metadata_that_is_not_utf8() {
     let broken = wat::parse_str(
-        r#"(component (core module (@custom "sosuisha:drawing-function" "{\"api_version\":1,\"name\":[{\"language\":\"en\",\"text\":\"\ff\"}],\"description\":[]}")))"#,
+        r#"(component (core module (@custom "sosuisha:drawing-function" "{\"api_version\":1,\"namespace\":\"example\",\"name\":[{\"language\":\"en\",\"text\":\"\ff\"}],\"description\":[]}")))"#,
     )
     .unwrap();
 

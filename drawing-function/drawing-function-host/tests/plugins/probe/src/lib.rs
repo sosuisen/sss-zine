@@ -10,7 +10,7 @@ wit_bindgen::generate!({ world: "drawing-function", path: "../../../../drawing-f
 pub static METADATA: [u8; METADATA_TEXT.len()] = *METADATA_TEXT.as_bytes().first_chunk().unwrap();
 
 const METADATA_TEXT: &str = concat!(
-    r#"{"api_version":1,"#,
+    r#"{"api_version":1,"namespace":"example","#,
     r#""name":[{"language":"en","text":"Probe"},{"language":"ja","text":"プローブ"}],"#,
     r#""description":[{"language":"en","text":"Does what the test asks for."},"#,
     r#"{"language":"ja","text":"テストが求めることをします。"}]}"#,
