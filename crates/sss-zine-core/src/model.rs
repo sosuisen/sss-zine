@@ -15,7 +15,9 @@ use crate::{
     WindowSize,
     dialog_position::{DialogPosition, DialogPositions, FloatingDialog},
     drawing::PendingCall,
-    extension::{PNG_EXTENSION, export_name_of, save_name_of, with_extension},
+    extension::{
+        PDF_EXTENSION, PNG_EXTENSION, export_name_of, has_extension, save_name_of, with_extension,
+    },
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
@@ -1089,6 +1091,9 @@ impl Model {
             .sheet
             .clone()
             .expect("contract: ExportPathChosen must not arrive before the sheet is made");
+        if has_extension(&path, PDF_EXTENSION) {
+            return vec![Effect::Screen(ScreenEffect::DrawSheetPdf { sheet, path })];
+        }
         vec![Effect::Screen(ScreenEffect::DrawSheetPng {
             sheet,
             path: with_extension(path, PNG_EXTENSION),

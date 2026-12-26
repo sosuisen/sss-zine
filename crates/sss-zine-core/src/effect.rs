@@ -49,7 +49,8 @@ pub enum ScreenEffect {
     AskNewSheetSize,
     /// End the app.
     Exit,
-    /// Ask the artist where to write the PNG file, with the "save as" dialog of the OS.
+    /// Ask the artist where to write the PNG file or the PDF file, with the "save as" dialog
+    /// of the OS.
     ///
     /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
     /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
@@ -78,6 +79,16 @@ pub enum ScreenEffect {
         /// The sheet to draw.
         sheet: Sheet,
         /// The file that the image is for. It goes back to the model as it is.
+        path: PathBuf,
+    },
+    /// Draw the sheet as a PDF of one page.
+    ///
+    /// The page shows what [`ScreenEffect::DrawSheetPng`] shows.
+    /// The screen answers with [`Event::ExportDrawn`](crate::Event::ExportDrawn).
+    DrawSheetPdf {
+        /// The sheet to draw.
+        sheet: Sheet,
+        /// The file that the PDF is for. It goes back to the model as it is.
         path: PathBuf,
     },
     /// Draw the thumbnail of the sheet for a save file, as one PNG image.
@@ -128,7 +139,7 @@ pub enum FileEffect {
         /// The whole content of the file.
         bytes: Vec<u8>,
     },
-    /// Write the PNG file of the sheet, and answer with
+    /// Write the PNG file or the PDF file of the sheet, and answer with
     /// [`Event::ExportFileWritten`](crate::Event::ExportFileWritten).
     WriteExportFile {
         /// The file to write.
