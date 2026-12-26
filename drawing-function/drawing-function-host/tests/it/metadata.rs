@@ -26,6 +26,7 @@ fn reads_the_metadata_of_a_plugin() {
         read_metadata(PROBE),
         Ok(Metadata {
             api_version: 1,
+            namespace: String::new(),
             name: vec![
                 Localized::new("en", "Probe"),
                 Localized::new("ja", "プローブ"),
@@ -50,6 +51,7 @@ fn reads_the_name_and_the_description_as_lists_of_texts_in_each_language() {
         metadata,
         Ok(Metadata {
             api_version: 1,
+            namespace: String::new(),
             name: vec![Localized::new("en", "Star"), Localized::new("ja", "星")],
             description: vec![
                 Localized::new("ja-JP", "星を描きます。"),
@@ -81,6 +83,7 @@ fn ignores_the_keys_that_the_api_does_not_name() {
         metadata,
         Ok(Metadata {
             api_version: 1,
+            namespace: String::new(),
             name: vec![Localized::new("ja", "星")],
             description: Vec::new(),
         })

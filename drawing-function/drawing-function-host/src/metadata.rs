@@ -12,6 +12,8 @@ const SECTION: &str = "sosuisha:drawing-function";
 pub struct Metadata {
     /// The API version of the plugin.
     pub api_version: u32,
+    /// The namespace: what the author wrote to tell the own plugins from those of others.
+    pub namespace: String,
     /// The name of the drawing function, for the person, in each language. It is not empty.
     pub name: Vec<Localized>,
     /// The description of the drawing function in each language. It may be empty.
@@ -21,6 +23,8 @@ pub struct Metadata {
 #[derive(Deserialize)]
 struct Section {
     api_version: u32,
+    #[serde(default)]
+    namespace: String,
     name: Vec<Text>,
     description: Vec<Text>,
 }
@@ -82,6 +86,7 @@ pub fn read_metadata(plugin: &[u8]) -> Result<Metadata, PluginProblem> {
     }
     Ok(Metadata {
         api_version: section.api_version,
+        namespace: section.namespace,
         name: section.name.into_iter().map(Into::into).collect(),
         description: section.description.into_iter().map(Into::into).collect(),
     })
