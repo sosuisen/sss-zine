@@ -10,6 +10,7 @@ use crate::sample::{self, Sample};
 
 #[derive(Arguments)]
 #[drawing_function(
+    namespace = "example",
     name = "星",
     description = "頂点の数を選べる星を描きます。",
     plugin_version = 1
@@ -242,7 +243,7 @@ fn a_choice_turns_into_its_value_and_back() {
 }
 
 #[derive(Arguments)]
-#[drawing_function(name = "生の名前", plugin_version = 1)]
+#[drawing_function(namespace = "example", name = "生の名前", plugin_version = 1)]
 struct Raw {
     #[field(label = "種類", min = -5, max = -1, default = -3)]
     r#type: i32,

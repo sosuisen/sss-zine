@@ -2,6 +2,7 @@ use drawing_function_sdk::Arguments;
 
 #[derive(Arguments)]
 #[drawing_function(
+    namespace = "example",
     name = "Star",
     description(
         en = "",

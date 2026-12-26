@@ -1,7 +1,7 @@
 use drawing_function_sdk::{Arguments, Choice, Localized};
 
 #[derive(Arguments)]
-#[drawing_function(name = "Star", plugin_version = 1)]
+#[drawing_function(namespace = "example", name = "Star", plugin_version = 1)]
 struct Star {
     #[field(label(ja = "頂点の数", en = "Points"), min = 1, max = 3, default = 2)]
     points: i32,

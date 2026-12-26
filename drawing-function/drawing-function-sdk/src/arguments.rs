@@ -10,6 +10,11 @@ pub struct Seed(pub u32);
 
 /// The arguments of a drawing function, and what the app shows about the function.
 pub trait Arguments: Sized {
+    /// The namespace: what the author writes to tell the own plugins from those of others.
+    ///
+    /// It has 1 to 39 lower-case letters, digits and hyphens, and no hyphen at its start or
+    /// its end. An author on GitHub writes the owner of the repository of the plugin.
+    const NAMESPACE: &'static str;
     /// The name of the drawing function, for the person, in each language. It is not empty.
     const NAME: &'static [Text];
     /// The description of the drawing function in each language. It may be empty.

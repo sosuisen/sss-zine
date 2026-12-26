@@ -1,6 +1,6 @@
 //! The metadata of a plugin file, made when the plugin is compiled.
 
-use drawing_function_api::{API_VERSION, limits};
+use drawing_function_api::{API_VERSION, is_namespace, limits};
 
 use crate::Text;
 
@@ -162,14 +162,20 @@ const fn texts_fit(texts: &[Text]) -> bool {
     true
 }
 
-/// Stops when the name, the description or the plugin version breaks a rule of the API.
+/// Stops when the namespace, the name, the description or the plugin version breaks a rule of
+/// the API.
 ///
 /// # Panics
 ///
-/// Panics when the name has no text, when a text of the name or the description is empty,
-/// when the name or the description has more texts than the limit of the API, when a tag or
-/// a text is longer than the limit of the API, or when the plugin version is 0.
-pub const fn check(name: &[Text], description: &[Text], plugin_version: u32) {
+/// Panics when the namespace is not one of the API, when the name has no text, when a text of
+/// the name or the description is empty, when the name or the description has more texts than
+/// the limit of the API, when a tag or a text is longer than the limit of the API, or when the
+/// plugin version is 0.
+pub const fn check(namespace: &str, name: &[Text], description: &[Text], plugin_version: u32) {
+    assert!(
+        is_namespace(namespace),
+        "the namespace of a drawing function has 1 to 39 lower-case letters, digits and hyphens, and no hyphen at its start or its end"
+    );
     assert!(
         !name.is_empty() && texts_fit(name),
         "the name of a drawing function has 1 to 16 texts, each not empty, of at most 1024 bytes"

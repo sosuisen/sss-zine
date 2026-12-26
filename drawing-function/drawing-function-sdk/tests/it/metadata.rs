@@ -108,84 +108,89 @@ fn long(bytes: usize) -> &'static str {
     String::leak("a".repeat(bytes))
 }
 
-// 決まりに合う表示名、解説、プラグインバージョンは、確かめを通る。空の解説、16の言語、上限ちょうどの長さも通る。
+// 決まりに合う名前空間、表示名、解説、プラグインバージョンは、確かめを通る。空の解説、16の言語、上限ちょうどの長さも通る。
 #[test]
-fn a_name_a_description_and_a_plugin_version_that_fit_the_rules_pass_the_check() {
-    check(STAR, &[], 1);
-    check(STAR, DRAWS, u32::MAX);
-    check(&many(16), &many(16), 1);
+fn a_namespace_a_name_a_description_and_a_plugin_version_that_fit_the_rules_pass_the_check() {
+    check("example", STAR, &[], 1);
+    check("example", STAR, DRAWS, u32::MAX);
+    check("example", &many(16), &many(16), 1);
     let fits = [Text::new(long(1024), long(1024))];
-    check(&fits, &fits, 1);
+    check("example", &fits, &fits, 1);
 }
 
 // 空の表示名の配列は、確かめで止まる。
 #[test]
 #[should_panic(expected = "name")]
 fn an_empty_name_stops_at_the_check() {
-    check(&[], &[], 1);
+    check("example", &[], &[], 1);
 }
 
 // 表示名のどれかの言語の文字が空なら、確かめで止まる。
 #[test]
 #[should_panic(expected = "name")]
 fn an_empty_text_of_the_name_stops_at_the_check() {
-    check(&[Text::new("en", "Star"), Text::new("ja", "")], &[], 1);
+    check(
+        "example",
+        &[Text::new("en", "Star"), Text::new("ja", "")],
+        &[],
+        1,
+    );
 }
 
 // 解説のどれかの言語の文字が空なら、確かめで止まる。
 #[test]
 #[should_panic(expected = "description")]
 fn an_empty_text_of_the_description_stops_at_the_check() {
-    check(STAR, &[Text::new("en", "")], 1);
+    check("example", STAR, &[Text::new("en", "")], 1);
 }
 
 // 16を超える言語の表示名は、確かめで止まる。
 #[test]
 #[should_panic(expected = "name")]
 fn a_name_in_more_than_16_languages_stops_at_the_check() {
-    check(&many(17), &[], 1);
+    check("example", &many(17), &[], 1);
 }
 
 // 16を超える言語の解説は、確かめで止まる。
 #[test]
 #[should_panic(expected = "description")]
 fn a_description_in_more_than_16_languages_stops_at_the_check() {
-    check(STAR, &many(17), 1);
+    check("example", STAR, &many(17), 1);
 }
 
 // 1024バイトを超える表示名の文字は、確かめで止まる。
 #[test]
 #[should_panic(expected = "name")]
 fn a_name_longer_than_1024_bytes_stops_at_the_check() {
-    check(&[Text::new("en", long(1025))], &[], 1);
+    check("example", &[Text::new("en", long(1025))], &[], 1);
 }
 
 // 1024バイトを超える表示名の言語のタグは、確かめで止まる。
 #[test]
 #[should_panic(expected = "name")]
 fn a_language_tag_of_the_name_longer_than_1024_bytes_stops_at_the_check() {
-    check(&[Text::new(long(1025), "Star")], &[], 1);
+    check("example", &[Text::new(long(1025), "Star")], &[], 1);
 }
 
 // 1024バイトを超える解説の文字は、確かめで止まる。
 #[test]
 #[should_panic(expected = "description")]
 fn a_description_longer_than_1024_bytes_stops_at_the_check() {
-    check(STAR, &[Text::new("en", long(1025))], 1);
+    check("example", STAR, &[Text::new("en", long(1025))], 1);
 }
 
 // 1024バイトを超える解説の言語のタグは、確かめで止まる。
 #[test]
 #[should_panic(expected = "description")]
 fn a_language_tag_of_the_description_longer_than_1024_bytes_stops_at_the_check() {
-    check(STAR, &[Text::new(long(1025), "d")], 1);
+    check("example", STAR, &[Text::new(long(1025), "d")], 1);
 }
 
 // プラグインバージョンの0は、確かめで止まる。
 #[test]
 #[should_panic(expected = "plugin version")]
 fn the_plugin_version_zero_stops_at_the_check() {
-    check(STAR, &[], 0);
+    check("example", STAR, &[], 0);
 }
 
 // 値の決まりに合わない名前空間は、確かめで止まる。
