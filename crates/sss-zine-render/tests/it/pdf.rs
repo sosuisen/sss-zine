@@ -15,6 +15,24 @@ fn count(rendered: &RenderedPdf, part: &str) -> usize {
     text_of(rendered).matches(part).count()
 }
 
+fn position(bytes: &[u8], part: &[u8]) -> usize {
+    bytes
+        .windows(part.len())
+        .position(|window| window == part)
+        .expect("the PDF has the part")
+}
+
+fn plain_page_content(rendered: &RenderedPdf) -> String {
+    let pdf = rendered.pdf();
+    let start = position(pdf, b">> stream\n");
+    assert!(
+        !String::from_utf8_lossy(&pdf[..start]).contains("/Filter"),
+        "the content of the page must be short enough to be written as plain text"
+    );
+    let stream = &pdf[start + b">> stream\n".len()..];
+    String::from_utf8_lossy(&stream[..position(stream, b"\nendstream")]).into_owned()
+}
+
 fn heavy_svg() -> String {
     let mut svg = String::from(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">"#,
@@ -196,4 +214,44 @@ fn pdfs_made_on_many_threads_at_once_have_the_same_bytes() {
         .filter(|together| together.pdf() != alone.pdf())
         .count();
     assert_eq!(different, 0);
+}
+
+// 台紙の中身は、台紙の1pxがページの上で1dpi分の1インチになるように、縮めて描かれる。144dpiの台紙は0.5倍に、288dpiの台紙は0.25倍になる。台紙の左上は、ページの左上である。
+#[test]
+fn sheet_is_drawn_smaller_to_fill_the_page() {
+    for (width, height, transform) in [
+        (480, 420, ".5 0 0 -.5 0 210 cm\n"),
+        (1134, 1678, ".25 0 0 -.25 0 419.5 cm\n"),
+    ] {
+        let rendered = render_sheet_pdf(&sheet_of(width, height, Vec::new()));
+
+        let content = plain_page_content(&rendered);
+        assert!(content.starts_with(transform), "{content}");
+        assert!(
+            content.contains(&format!("0 0 {width} {height} re\n")),
+            "{content}"
+        );
+    }
+}
+
+// PDFのバイト列は、写さずに取り出せる。デバッグの文字には、バイト列ではなく、バイトの数と、ないフォントの名前が出る。
+#[test]
+fn rendered_pdf_gives_its_bytes_and_a_short_debug_text() {
+    let rendered = render_sheet_pdf(&sheet_of(
+        100,
+        80,
+        vec![text_with_font(1, Some("No Such Font 4d1f A"))],
+    ));
+    let bytes = rendered.pdf().to_vec();
+
+    let debug = format!("{rendered:?}");
+
+    assert_eq!(
+        debug,
+        format!(
+            "RenderedPdf {{ pdf_bytes: {}, missing_fonts: [\"No Such Font 4d1f A\"] }}",
+            bytes.len()
+        )
+    );
+    assert_eq!(rendered.into_pdf(), bytes);
 }
