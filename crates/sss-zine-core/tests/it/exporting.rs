@@ -122,6 +122,52 @@ fn chosen_path_without_the_png_extension_gets_it() {
     }
 }
 
+// 選ばれた場所の拡張子が`.pdf`のときは、モデルは、台紙をPDFに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれたままの場所を持つ。大文字と小文字は区別しない。どの選択の状態でも同じで、台紙も選択も変わらない。
+#[test]
+fn choosing_a_path_with_the_pdf_extension_returns_the_effect_that_draws_a_pdf() {
+    for chosen in [
+        "sample.pdf",
+        "sample.PDF",
+        "folder/sample.Pdf",
+        "sample.png.pdf",
+    ] {
+        for mut model in models_in_every_selection_state() {
+            let sheet = model.sheet().cloned();
+            let selection = model.selection();
+
+            let effects = model.handle(Event::ExportPathChosen(PathBuf::from(chosen)));
+
+            assert_eq!(
+                effects,
+                [Effect::Screen(ScreenEffect::DrawSheetPdf {
+                    sheet: sheet.clone().expect("the model has a sheet"),
+                    path: PathBuf::from(chosen),
+                })],
+                "{chosen} {selection:?}"
+            );
+            assert_eq!(model.sheet().cloned(), sheet);
+            assert_eq!(model.selection(), selection);
+        }
+    }
+}
+
+// 拡張子が`.pdf`でない場所は、名前やフォルダーに`pdf`があっても、PNGに描くエフェクトになる。
+#[test]
+fn path_that_only_looks_like_a_pdf_is_drawn_as_a_png() {
+    for (chosen, drawn) in [
+        ("sample.pdfx", "sample.pdfx.png"),
+        ("sample.pdf.png", "sample.pdf.png"),
+        ("folder.pdf/sample", "folder.pdf/sample.png"),
+        ("pdf", "pdf.png"),
+    ] {
+        let mut model = model_with_sheet();
+
+        let (_, path) = export_to(&mut model, chosen);
+
+        assert_eq!(path, PathBuf::from(drawn), "{chosen}");
+    }
+}
+
 // 書き出しのダイアログが取り消されても、台紙も選択も変わらず、エフェクトも返らない。どの選択の状態でも同じである。
 #[test]
 fn cancelling_the_export_dialog_changes_nothing() {
