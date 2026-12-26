@@ -56,6 +56,7 @@ So the build takes the prebuilt Skia from the Releases of [sosuisen/skia-binarie
 That repository has files for four targets: Windows on x64, Windows on ARM64, macOS on Apple silicon and Linux on x64.
 Its README lists the sets of features that it has for each target.
 On another target, or with another set of features, the build finds no file and compiles Skia from its source. That needs LLVM, Ninja and Python.
+On Windows on ARM64, that build stops. See "Windows on ARM64" below.
 
 A variable `SKIA_BINARIES_URL` of your shell wins over the one in `.cargo/config.toml`.
 
@@ -75,12 +76,19 @@ If you skip step 1 or step 3, the build finds no file and compiles Skia from its
 
 ## Windows on ARM64
 
-A native build takes the prebuilt Skia like the other targets and needs no extra tool.
+A native build takes the prebuilt Skia like the other targets. It needs no LLVM, Ninja or Python.
 The CI has no job for this target.
 
-A build of Skia from its source does not work on this target.
-Ninja stops with "The filename or extension is too long", because some paths of the Skia headers in the Cargo registry are longer than 260 characters.
+A plain `cargo build` cannot compile Skia from its source on this target.
+Ninja reaches the Skia headers in the Cargo registry by a path that starts in the target folder.
+Some of these joined paths are longer than 260 characters, and ninja stops with "The filename or extension is too long".
 So when the version of `freya-skia-safe` changes, the Release of sosuisen/skia-binaries must have the files for Windows on ARM64 too.
+
+When the Release has no file for your build, build for x64 instead. An x64 exe also runs on Windows on ARM64:
+
+```
+cargo +1.100.1-x86_64-pc-windows-msvc run -p sss-zine
+```
 
 ## App icon
 
