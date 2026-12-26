@@ -67,6 +67,11 @@ impl DrawingObject {
         &self.plugin
     }
 
+    /// Sets the file name of the plugin. The folders of `plugin` are left out.
+    pub fn set_plugin(&mut self, plugin: &str) {
+        plugin_file_name(plugin).clone_into(&mut self.plugin);
+    }
+
     /// Returns the plugin version that draws the drawing.
     pub fn plugin_version(&self) -> u32 {
         self.plugin_version

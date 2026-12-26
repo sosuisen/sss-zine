@@ -277,19 +277,11 @@ impl Model {
     /// When no plugin has that file name, it is the first plugin whose file name is the
     /// plugin of the drawing after a namespace and a `.`, such as `example.star.wasm` for
     /// `star.wasm`. A drawing that was made before plugins had a namespace finds its plugin
-    /// this way.
+    /// this way. When a file is opened or the plugins are read, such a drawing takes the
+    /// file name of the plugin that was found.
     /// Returns [`None`] when no plugin fits.
     pub fn drawing_function_of(&self, drawing: &DrawingObject) -> Option<&DrawingFunction> {
-        let plugin = drawing.plugin();
-        let functions = &self.drawing_functions;
-        functions
-            .iter()
-            .find(|function| function.file_name() == plugin)
-            .or_else(|| {
-                functions
-                    .iter()
-                    .find(|function| function.file_name_without_namespace() == Some(plugin))
-            })
+        drawing_function_named(&self.drawing_functions, drawing.plugin())
     }
 
     /// Returns why the last drawing that the artist chose was not added.
@@ -606,7 +598,7 @@ impl Model {
     fn apply(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::Started { os_language } => return self.start(os_language.as_deref()),
-            Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
+            Event::DrawingFunctionsRead(functions) => self.read_drawing_functions(functions),
             Event::FontFamiliesFound(families) => self.font_families = Some(families),
             Event::MissingFontsClosed => self.missing_fonts.clear(),
             Event::SheetSizeChosen { size, background } => {
@@ -983,13 +975,21 @@ impl Model {
         missing
     }
 
+    fn read_drawing_functions(&mut self, functions: Vec<DrawingFunction>) {
+        self.drawing_functions = functions;
+        for sheet in self.sheet.iter_mut().chain(&mut self.saved_sheet) {
+            name_plugins_as_found(sheet, &self.drawing_functions);
+        }
+    }
+
     fn open_sheet(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {
         let first_id = self.next_object_id;
         let read = bytes
             .ok_or(ReadZineError::Invalid)
             .and_then(|bytes| read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
         match read {
-            Ok(sheet) => {
+            Ok(mut sheet) => {
+                name_plugins_as_found(&mut sheet, &self.drawing_functions);
                 self.next_object_id += sheet.objects().len() as u64;
                 self.missing_fonts = self.missing_fonts_of(&sheet);
                 self.file_path = Some(path);
@@ -2004,5 +2004,29 @@ fn shrunk_to_fit(width: u32, height: u32, sheet: SheetSize) -> (u32, u32) {
         (width, height)
     } else {
         sheet.fitted(width, height)
+    }
+}
+
+fn drawing_function_named<'a>(
+    functions: &'a [DrawingFunction],
+    plugin: &str,
+) -> Option<&'a DrawingFunction> {
+    functions
+        .iter()
+        .find(|function| function.file_name() == plugin)
+        .or_else(|| {
+            functions
+                .iter()
+                .find(|function| function.file_name_without_namespace() == Some(plugin))
+        })
+}
+
+fn name_plugins_as_found(sheet: &mut Sheet, functions: &[DrawingFunction]) {
+    for object in sheet.objects_mut() {
+        if let Object::Drawing(drawing) = object
+            && let Some(function) = drawing_function_named(functions, drawing.plugin())
+        {
+            drawing.set_plugin(function.file_name());
+        }
     }
 }
