@@ -30,6 +30,22 @@ fn the_metadata_is_json_with_the_api_version_and_lists_of_texts_for_the_name_and
     );
 }
 
+// メタデータは、APIバージョンのあとに、名前空間を持つ。
+#[test]
+fn the_metadata_has_the_namespace_after_the_api_version() {
+    const LENGTH: usize = length("sosuisen", STAR, &[]);
+    const BYTES: [u8; LENGTH] = bytes("sosuisen", STAR, &[]);
+
+    assert_eq!(
+        str::from_utf8(&BYTES).unwrap(),
+        concat!(
+            r#"{"api_version":1,"namespace":"sosuisen","#,
+            r#""name":[{"language":"en","text":"Star"},{"language":"ja","text":"星"}],"#,
+            r#""description":[]}"#,
+        )
+    );
+}
+
 // 表示名と解説が空の配列でも、メタデータになる。
 #[test]
 fn an_empty_name_and_an_empty_description_still_make_metadata() {
