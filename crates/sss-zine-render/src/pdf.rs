@@ -1,4 +1,7 @@
-use std::fmt;
+use std::{
+    fmt,
+    sync::{Mutex, PoisonError},
+};
 
 use skia_safe::pdf;
 use sss_zine_document::Sheet;
@@ -6,6 +9,8 @@ use sss_zine_document::Sheet;
 use crate::{drawings::BitmapLimit, object::draw_sheet_limited, resources::Resources};
 
 const POINTS_PER_INCH: f32 = 72.;
+
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// A sheet drawn as a PDF of one page.
 ///
@@ -62,10 +67,12 @@ impl fmt::Debug for RenderedPdf {
 ///
 /// The PDF holds no date and no title, so the same sheet gives the same bytes.
 ///
-/// It can be called on any thread. It makes its own [`Resources`], and drops it after the
-/// drawing is finished.
+/// It can be called on any thread. Calls at the same time make their PDFs one after another,
+/// because Skia does not write the same characters when two PDFs with one font are made
+/// together. It makes its own [`Resources`], and drops it after the drawing is finished.
 #[must_use]
 pub fn render_sheet_pdf(sheet: &Sheet) -> RenderedPdf {
+    let _one_at_a_time = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let size = sheet.size();
     let dpi = size.dpi() as f32;
     let scale = POINTS_PER_INCH / dpi;
