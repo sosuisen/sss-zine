@@ -37,3 +37,11 @@ fn a_text_with_another_character_is_not_a_namespace() {
     assert!(!is_namespace("a`"));
     assert!(!is_namespace("a:"));
 }
+
+// 「-」で始まる文字と、「-」で終わる文字は、名前空間でない。
+#[test]
+fn a_text_that_starts_or_ends_with_a_hyphen_is_not_a_namespace() {
+    assert!(!is_namespace("-sosuisen"));
+    assert!(!is_namespace("sosuisen-"));
+    assert!(!is_namespace("-"));
+}
