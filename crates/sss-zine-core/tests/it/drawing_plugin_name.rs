@@ -130,6 +130,81 @@ fn only_a_namespace_before_the_whole_file_name_is_taken_off() {
     }
 }
 
+fn open_drawing(model: &mut Model, plugin: &str) {
+    open(
+        model,
+        drawing_manifest(drawing_entry_with("plugin", json!(plugin))),
+    );
+}
+
+fn functions_at(places: &[&str]) -> Event {
+    Event::DrawingFunctionsRead(
+        places
+            .iter()
+            .map(|place| DrawingFunction {
+                plugin: (*place).to_owned(),
+                metadata: None,
+            })
+            .collect(),
+    )
+}
+
+// 名前空間つきのプラグインが見つかった描画オブジェクトは、開いたときから、そのプラグインのファイル名を持つ。次に保存すると、その名前が書かれる。開いただけでは、未保存の変更にならない。
+#[test]
+fn opened_drawing_without_a_namespace_takes_the_file_name_of_the_plugin_that_was_found() {
+    let mut model = model_with_functions_at(&["shapes/example.star.wasm"]);
+
+    open_drawing(&mut model, "star.wasm");
+
+    assert_eq!(drawings_of(&model)[0].plugin(), "example.star.wasm");
+    assert!(!model.has_unsaved_changes());
+}
+
+// 描画関数の一覧が、ファイルを開いたあとに届いたときも、描画オブジェクトは、見つかったプラグインのファイル名を持つ。未保存の変更にはならない。
+#[test]
+fn drawing_takes_the_file_name_when_the_functions_arrive_after_the_file_is_opened() {
+    let mut model = model_with_sheet();
+    open_drawing(&mut model, "star.wasm");
+
+    model.handle(functions_at(&["shapes/example.star.wasm"]));
+
+    assert_eq!(drawings_of(&model)[0].plugin(), "example.star.wasm");
+    assert!(!model.has_unsaved_changes());
+}
+
+// 未保存の変更があるときに描画関数の一覧が届いても、未保存の変更は残る。
+#[test]
+fn unsaved_changes_stay_when_the_functions_arrive() {
+    let mut model = model_with_functions_at(&["shapes/star.wasm"]);
+    open_drawing(&mut model, "star.wasm");
+    let id = drawings_of(&model)[0].id();
+    click_drawing(&mut model, id, 9);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+    assert!(model.has_unsaved_changes());
+
+    model.handle(functions_at(&["shapes/example.star.wasm"]));
+
+    assert_eq!(drawings_of(&model)[0].plugin(), "example.star.wasm");
+    assert!(model.has_unsaved_changes());
+}
+
+// 同じファイル名のプラグインがある描画オブジェクトと、プラグインが見つからない描画オブジェクトは、ファイル名を変えない。
+#[test]
+fn drawing_keeps_its_file_name_when_a_plugin_has_it_or_no_plugin_fits() {
+    for places in [
+        &["star.wasm", "example.star.wasm"][..],
+        &["example.circle.wasm"],
+    ] {
+        let mut model = model_with_functions_at(places);
+
+        open_drawing(&mut model, "star.wasm");
+
+        assert_eq!(drawings_of(&model)[0].plugin(), "star.wasm", "{places:?}");
+    }
+}
+
 // 同じファイル名のプラグインが2つあるとき、メニューで後ろに並ぶほうを選んで追加しても、描画オブジェクトはファイル名だけを持つ。そのため、値を変えたときの`draw`は、一覧で先に並ぶプラグインの場所で呼ぶ。
 #[test]
 fn drawing_added_from_the_second_of_two_plugins_is_drawn_again_by_the_first() {
