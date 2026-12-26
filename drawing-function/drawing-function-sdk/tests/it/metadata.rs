@@ -3,9 +3,9 @@ use drawing_function_sdk::metadata::{bytes, check, length};
 
 fn text(name: &[Text], description: &[Text]) -> String {
     const LENGTH: usize = 1024;
-    let length = length(name, description);
+    let length = length("example", name, description);
     assert!(length <= LENGTH);
-    let all = bytes::<LENGTH>(name, description);
+    let all = bytes::<LENGTH>("example", name, description);
     assert!(all[length..].iter().all(|byte| *byte == 0));
     String::from_utf8(all[..length].to_vec()).unwrap()
 }
@@ -22,7 +22,7 @@ fn the_metadata_is_json_with_the_api_version_and_lists_of_texts_for_the_name_and
     assert_eq!(
         text(STAR, DRAWS),
         concat!(
-            r#"{"api_version":1,"#,
+            r#"{"api_version":1,"namespace":"example","#,
             r#""name":[{"language":"en","text":"Star"},{"language":"ja","text":"星"}],"#,
             r#""description":[{"language":"en","text":"Draws a star."},"#,
             r#"{"language":"ja","text":"星を描きます。"}]}"#,
@@ -51,7 +51,7 @@ fn the_metadata_has_the_namespace_after_the_api_version() {
 fn an_empty_name_and_an_empty_description_still_make_metadata() {
     assert_eq!(
         text(&[], &[]),
-        r#"{"api_version":1,"name":[],"description":[]}"#
+        r#"{"api_version":1,"namespace":"example","name":[],"description":[]}"#
     );
 }
 
@@ -61,7 +61,7 @@ fn quotes_and_backslashes_are_escaped_as_json_asks() {
     assert_eq!(
         text(&[Text::new("e\"n", r#"a"b"#)], &[Text::new("e\\n", r"c\d")]),
         concat!(
-            r#"{"api_version":1,"name":[{"language":"e\"n","text":"a\"b"}],"#,
+            r#"{"api_version":1,"namespace":"example","name":[{"language":"e\"n","text":"a\"b"}],"#,
             r#""description":[{"language":"e\\n","text":"c\\d"}]}"#,
         )
     );
@@ -76,7 +76,7 @@ fn control_characters_are_escaped_in_the_u00xx_form() {
             &[Text::new("en", "\u{0}\u{1f}\u{20}")]
         ),
         concat!(
-            r#"{"api_version":1,"name":[{"language":"en","text":"a\u000ab"}],"#,
+            r#"{"api_version":1,"namespace":"example","name":[{"language":"en","text":"a\u000ab"}],"#,
             r#""description":[{"language":"en","text":"\u0000\u001f "}]}"#,
         )
     );
@@ -87,13 +87,13 @@ fn control_characters_are_escaped_in_the_u00xx_form() {
 fn fills_an_array_of_the_exact_length() {
     const NAME: &[Text] = &[Text::new("en", "a\"\n")];
     const DESCRIPTION: &[Text] = &[Text::new("ja", "説明")];
-    const LENGTH: usize = length(NAME, DESCRIPTION);
-    const BYTES: [u8; LENGTH] = bytes(NAME, DESCRIPTION);
+    const LENGTH: usize = length("example", NAME, DESCRIPTION);
+    const BYTES: [u8; LENGTH] = bytes("example", NAME, DESCRIPTION);
 
     assert_eq!(
         str::from_utf8(&BYTES).unwrap(),
         concat!(
-            r#"{"api_version":1,"name":[{"language":"en","text":"a\"\u000a"}],"#,
+            r#"{"api_version":1,"namespace":"example","name":[{"language":"en","text":"a\"\u000a"}],"#,
             r#""description":[{"language":"ja","text":"説明"}]}"#,
         )
     );
