@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::role_areas;
 use super::drawing_options::{options_dialog, with_drawing};
-use super::exporting::{export, show_exporting};
+use super::exporting::{export, open_export_menu, show_exporting};
 use super::format_dialog::{choice, open_settings, press_choice};
 use super::format_shadow::{input, show_one};
 use super::format_spacing::{dialog_area, input as spacing_input};
@@ -320,6 +320,23 @@ fn file_menu_is_brighter_than_the_dialog() {
     let file = label_named(&runner, FILE);
 
     click(&mut runner, file.center());
+
+    let menu = role_areas(&runner, AccessibilityRole::Menu)
+        .into_iter()
+        .next()
+        .expect("the menu is not open");
+    let inside = (menu.center().0, menu.top + 1.5);
+    assert_brighter(color_at(&screen(&mut runner), inside), dialog_color);
+}
+
+// 書き出しのメニューの中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn export_menu_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+
+    open_export_menu(&mut runner);
 
     let menu = role_areas(&runner, AccessibilityRole::Menu)
         .into_iter()

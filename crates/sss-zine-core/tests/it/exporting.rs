@@ -271,7 +271,7 @@ fn successful_write_of_the_png_file_changes_nothing() {
     }
 }
 
-// 書き出しの失敗は、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。「書き出す」を押したときも消える。PNGを描けなかった失敗でも、ファイルを書けなかった失敗でも同じである。
+// 書き出しの失敗は、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。書き出しの種類を選んだときも消える。PNGを描けなかった失敗でも、ファイルを書けなかった失敗でも同じである。
 #[test]
 fn failed_export_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
@@ -313,7 +313,7 @@ fn failed_save_is_not_kept_as_a_failed_export() {
     assert!(!model.has_export_failed());
 }
 
-// 台紙が作られる前に「書き出す」が押されたイベントが届くと、panicする。
+// 台紙が作られる前に書き出しの種類が選ばれたイベントが届くと、panicする。
 #[test]
 #[should_panic]
 fn export_pressed_event_panics_before_the_sheet_is_made() {
