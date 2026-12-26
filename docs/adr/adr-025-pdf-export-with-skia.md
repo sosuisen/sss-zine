@@ -128,21 +128,26 @@ PDFは、ページの大きさを、pt（1/72インチ）で持つ。
 - そのリポジトリのワークフローが、`marc2332/rust-skia`の、`freya-skia-safe`の版と同じタグから、Skiaをビルドして、Releaseに置く。
   ワークフローは、手で起こす。起こすのは、sss-zineが`freya-skia-safe`の版を上げるときである。
 - Releaseのタグは、`freya-skia-safe`の版にする（例：`0.104.0`）。
-- 作るターゲットは、Windows x64、macOS arm64、Linux x64の3つである。
+- 作るターゲットは、Windows x64、Windows arm64、macOS arm64、Linux x64の4つである。
 - 作るフィーチャーの組は、ターゲットごとに3つである。
   1つ目は、アプリをビルドするときに、そのターゲットで有効になる組である。Freyaが、GPUのフィーチャーを足す。
   2つ目は、`sss-zine-render`だけをビルドするときの組（`textlayout`、`svg`、`webp`、`pdf`）である。
   3つ目は、1つ目から`pdf`を外した組である。Freyaの配るファイルと同じ中身である。
   ワークスペースの中の、`sss-zine-render`を使わないクレート（`color-picker`など）を、1つだけビルドするときに要る。
   `SKIA_BINARIES_URL`は1つなので、ワークスペースのどのビルドのファイルも、同じ場所になければならないためである。
-- Windows x64では、1つ目の組を、Cのランタイムを静的にリンクする形（`crt-static`）でも作る。
+- Windowsの2つのターゲットでは、1つ目の組を、Cのランタイムを静的にリンクする形（`crt-static`）でも作る。
   Windowsのインストーラーのビルドが、この形でビルドするためである。
 - sss-zineは、`.cargo/config.toml`の`[env]`に、`SKIA_BINARIES_URL`を書く。
   値は、そのReleaseのファイルの場所である。
-  CIも、リリースも、開発者の手元の3つのターゲットのビルドも、この1か所から場所を知る。
-- Windows arm64は、今までどおり、Skiaをソースからビルドする。
-  そのターゲットのファイルは、Releaseにないので、ビルドスクリプトがソースからのビルドに切り替わる。
-  `pdf`は、フィーチャーとして有効なので、そのビルドに入る。
+  CIも、リリースも、開発者の手元のビルドも、この1か所から場所を知る。
+- Windows arm64も、ビルド済みのファイルを使う。ソースからはビルドしない。
+  Windows arm64で、素の`cargo build`がSkiaをソースからビルドすると、ninjaが止まるためである。
+  ninjaは、ターゲットのフォルダーから、Cargoのレジストリの中のSkiaのヘッダーまでを相対パスでたどる。
+  2つをつないだパスが、260字を超える。
+  Windowsの`LongPathsEnabled`を有効にしても、直らない。
+- Windows arm64のファイルは、`_USE_STD_VECTOR_ALGORITHMS=0`を定義してビルドする。
+  定義しないと、Skiaが、作った機械のMSVCのC++ライブラリーにある補助の関数を呼ぶ。
+  その関数は、古いMSVCのライブラリーにないので、古いMSVCを使う利用者のリンクが失敗する。
 
 ### 範囲に入れないこと
 
