@@ -8,6 +8,7 @@ use std::{
 };
 
 use freya_testing::prelude::*;
+use sss_zine_core::ExportKind;
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
@@ -27,6 +28,7 @@ pub(super) struct FakeDialog {
     open_asked: Rc<Cell<usize>>,
     open_answer: Rc<RefCell<Option<PathBuf>>>,
     export_asked: Rc<RefCell<Vec<String>>>,
+    export_kinds_asked: Rc<RefCell<Vec<ExportKind>>>,
     export_answer: Rc<RefCell<Option<PathBuf>>>,
     answers_taken: Rc<Cell<usize>>,
     background_asked: Rc<Cell<usize>>,
@@ -122,7 +124,8 @@ impl FakeDialog {
                     answer
                 }
             },
-            move |default_name| {
+            move |kind, default_name| {
+                export.export_kinds_asked.borrow_mut().push(kind);
                 export.export_asked.borrow_mut().push(default_name);
                 let answer = export.export_answer.borrow().clone();
                 let answers_taken = export.answers_taken.clone();
@@ -159,6 +162,10 @@ impl FakeDialog {
 
     pub(super) fn export_asked(&self) -> Vec<String> {
         self.export_asked.borrow().clone()
+    }
+
+    pub(super) fn export_kinds_asked(&self) -> Vec<ExportKind> {
+        self.export_kinds_asked.borrow().clone()
     }
 
     pub(super) fn open_asked(&self) -> usize {

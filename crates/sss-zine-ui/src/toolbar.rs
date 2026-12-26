@@ -8,6 +8,7 @@ use crate::{
     FileDialogs, NewSheet,
     check_box::{CheckBox, check_box},
     drawing_menu::AddShapeMenu,
+    export_menu::ExportMenu,
     icon_button::{Icon, IconButton, icon as icon_of},
     language::without_isolation,
     look_field::{LookField, LookValue},
@@ -63,12 +64,13 @@ pub(crate) fn toolbar(
             })
             .enabled(model.has_unsaved_changes()),
         )
-        .child(
-            IconButton::new(Icon::Export, t!("export"), move |_| {
-                send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-            })
-            .enabled(has_sheet),
-        )
+        .child(ExportMenu {
+            store,
+            dispatcher,
+            dialogs,
+            is_open: panel.export_menu,
+            is_enabled: has_sheet,
+        })
         .child(divider())
         .child(
             IconButton::new(Icon::AddText, t!("add-text"), move |_| {

@@ -9,6 +9,7 @@ mod dialog_position;
 mod drawing;
 mod effect;
 mod event;
+mod export_kind;
 mod extension;
 mod language;
 mod model;
@@ -30,7 +31,7 @@ pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{
     Arrow, DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent,
 };
-pub use extension::{PDF_EXTENSION, PNG_EXTENSION};
+pub use export_kind::ExportKind;
 pub use language::Language;
 pub use model::{
     Leave, Model, OpenFailure, SelectedDrawing, SelectedImage, SelectedObject, SelectedText,

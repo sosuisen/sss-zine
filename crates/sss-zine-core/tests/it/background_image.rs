@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use image::{ImageFormat, RgbImage};
 use sss_zine_core::{
-    BackgroundImageChoice, Effect, Event, FileEffect, Model, ScreenEffect, Selection,
+    BackgroundImageChoice, Effect, Event, ExportKind, FileEffect, Model, ScreenEffect, Selection,
 };
 use sss_zine_document::{BackgroundFrame, BackgroundPlacement, SheetSize};
 
@@ -448,7 +448,10 @@ fn an_image_can_be_placed_again_after_removing() {
 fn the_sheet_to_draw_has_the_background_image() {
     let mut model = placed(200, 100, BackgroundImageChoice::Actual);
 
-    let effects = model.handle(Event::ExportPathChosen(PathBuf::from("sample.png")));
+    let effects = model.handle(Event::ExportPathChosen {
+        kind: ExportKind::Png,
+        path: PathBuf::from("sample.png"),
+    });
 
     let [Effect::Screen(ScreenEffect::DrawSheetPng { sheet, .. })] = effects.as_slice() else {
         panic!("{effects:?}");

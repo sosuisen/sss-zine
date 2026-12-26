@@ -80,7 +80,10 @@ impl Component for SheetView {
         let open_menu = use_state(|| None);
         let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
-        let is_dialog_shown = is_modal || open_menu.read().is_some() || panel.shape_menu.is_open();
+        let is_dialog_shown = is_modal
+            || open_menu.read().is_some()
+            || panel.shape_menu.is_open()
+            || *panel.export_menu.read();
         let editing = use_text_editing(store, dispatcher);
         use_selected_text_focus(
             (store, editing),
@@ -216,6 +219,7 @@ pub(crate) fn use_panel_state(
         modals,
         is_file_over: use_state(|| false),
         shape_menu: use_shape_menu_state(modals.chosen_shape),
+        export_menu: use_state(|| false),
         options,
         list_fit: use_list_fit(),
         opacity_focus: use_a11y(),

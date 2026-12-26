@@ -1,20 +1,27 @@
 use std::path::Path;
 
+use freya::prelude::AccessibilityRole;
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
+use sss_zine_core::ExportKind;
 use tempfile::TempDir;
 
+use super::drawing_menu::{panel_names, role_areas};
 use super::font_family::choose;
+use super::leaving::{has_question, launch};
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
     start_new_sheet, start_with_dialogs, toolbar_area,
 };
-use super::text::{click, press_add_text};
+use super::text::{add_sample_text, click, press_add_text};
 use super::typing::{compose, type_characters};
+use super::waiting::settle;
 
 const EXPORT: &str = "書き出す";
+const EXPORT_PNG: &str = "PNGで書き出す";
+const EXPORT_PDF: &str = "PDFで書き出す";
 const OPEN: &str = "開く";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -27,11 +34,29 @@ fn area(runner: &TestingRunner, text: &str) -> Area {
     label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing label: {text}"))
 }
 
-fn press_export(runner: &mut TestingRunner) {
+pub(super) fn open_export_menu(runner: &mut TestingRunner) {
     let button = area(runner, EXPORT);
     click(runner, button.center());
+}
+
+pub(super) fn is_export_menu_open(runner: &TestingRunner) -> bool {
+    label_area(runner, |text| text == EXPORT_PNG).is_some()
+}
+
+fn choose_in_the_export_menu(runner: &mut TestingRunner, row: &str) {
+    let row = area(runner, row);
+    click(runner, row.center());
     runner.sync_and_update();
     runner.sync_and_update();
+}
+
+fn press_export_as(runner: &mut TestingRunner, row: &str) {
+    open_export_menu(runner);
+    choose_in_the_export_menu(runner, row);
+}
+
+fn press_export(runner: &mut TestingRunner) {
+    press_export_as(runner, EXPORT_PNG);
 }
 
 fn says_that_the_export_failed(runner: &TestingRunner) -> bool {
@@ -107,9 +132,35 @@ fn export_button_is_not_shown_before_the_sheet_is_made() {
     }
 }
 
-// 保存の名前がまだない台紙で「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
+// 「書き出す」を押すと、ボタンのすぐ下に、ボタンの左端にそろえて、メニューが開く。メニューには、「PNGで書き出す」と「PDFで書き出す」が、この順に上から並ぶ。押す前は、ない。開いただけでは、書き出す場所を尋ねるダイアログは出ない。
 #[test]
-fn pressing_export_shows_the_export_dialog_every_time() {
+fn pressing_export_opens_a_menu_with_the_two_kinds() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+    assert!(label_area(&runner, |text| text == EXPORT_PNG).is_none());
+    assert!(label_area(&runner, |text| text == EXPORT_PDF).is_none());
+
+    open_export_menu(&mut runner);
+
+    let button = area(&runner, EXPORT);
+    let menu = role_areas(&runner, AccessibilityRole::Menu)[0];
+    let png = area(&runner, EXPORT_PNG);
+    let pdf = area(&runner, EXPORT_PDF);
+    assert!((menu.left - button.left).abs() < 16., "{menu:?} {button:?}");
+    assert!(
+        menu.top >= button.bottom() - 1. && menu.top - button.bottom() < 16.,
+        "{menu:?} {button:?}"
+    );
+    assert!(menu.top <= png.top, "{menu:?} {png:?}");
+    assert!(png.bottom() <= pdf.top, "{png:?} {pdf:?}");
+    assert!(pdf.bottom() <= menu.bottom(), "{pdf:?} {menu:?}");
+    assert_eq!(dialog.export_asked(), [""; 0]);
+}
+
+// 保存の名前がまだない台紙で「PNGで書き出す」を選ぶと、PNGの場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出て、メニューは閉じる。選ぶたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
+#[test]
+fn choosing_png_shows_the_export_dialog_every_time() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     let mut runner = show(&dir, &dialog);
@@ -117,24 +168,122 @@ fn pressing_export_shows_the_export_dialog_every_time() {
 
     press_export(&mut runner);
     assert_eq!(dialog.export_asked(), ["無題.png"]);
+    assert!(!is_export_menu_open(&runner));
 
     press_export(&mut runner);
     assert_eq!(dialog.export_asked(), ["無題.png", "無題.png"]);
+    assert_eq!(dialog.export_kinds_asked(), [ExportKind::Png; 2]);
     assert_eq!(dialog.asked(), [""; 0]);
     assert_eq!(dialog.open_asked(), 0);
 }
 
-// 保存したあとに「書き出す」を押すと、書き出す場所を尋ねるダイアログの既定のファイル名は、保存したファイルの名前の拡張子を`.png`に替えたものである。
+// 保存の名前がまだない台紙で「PDFで書き出す」を選ぶと、PDFの場所を尋ねるダイアログが、「無題.pdf」を既定のファイル名にして出て、メニューは閉じる。
 #[test]
-fn export_dialog_starts_with_the_name_of_the_saved_file_as_png() {
+fn choosing_pdf_shows_the_export_dialog_for_a_pdf() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+
+    press_export_as(&mut runner, EXPORT_PDF);
+
+    assert_eq!(dialog.export_asked(), ["無題.pdf"]);
+    assert_eq!(dialog.export_kinds_asked(), [ExportKind::Pdf]);
+    assert!(!is_export_menu_open(&runner));
+}
+
+// 保存したあとに書き出すと、書き出す場所を尋ねるダイアログの既定のファイル名は、保存したファイルの名前の拡張子を、選んだ種類の拡張子に替えたものである。
+#[test]
+fn export_dialog_starts_with_the_name_of_the_saved_file_in_the_chosen_kind() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
     let mut runner = show(&dir, &dialog);
     press_save(&mut runner);
 
     press_export(&mut runner);
+    press_export_as(&mut runner, EXPORT_PDF);
 
-    assert_eq!(dialog.export_asked(), ["sample.png"]);
+    assert_eq!(dialog.export_asked(), ["sample.png", "sample.pdf"]);
+}
+
+// 書き出しのメニューの外を押すと、メニューが閉じ、書き出す場所を尋ねるダイアログは出ない。
+#[test]
+fn pressing_outside_the_export_menu_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+    open_export_menu(&mut runner);
+    assert!(is_export_menu_open(&runner));
+
+    let sheet = sheet_area(&runner);
+    click(&mut runner, sheet.center());
+
+    assert!(!is_export_menu_open(&runner));
+    assert_eq!(dialog.export_asked(), [""; 0]);
+}
+
+// 書き出しのメニューが開いているときに「書き出す」をもう一度押すと、メニューが閉じる。
+#[test]
+fn pressing_export_again_closes_the_export_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_export_menu(&mut runner);
+
+    open_export_menu(&mut runner);
+
+    assert!(!is_export_menu_open(&runner));
+}
+
+// Escを押すと、書き出しのメニューが閉じ、書き出す場所を尋ねるダイアログは出ない。
+#[test]
+fn escape_closes_the_export_menu() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+    open_export_menu(&mut runner);
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+
+    assert!(!is_export_menu_open(&runner));
+    assert_eq!(dialog.export_asked(), [""; 0]);
+}
+
+// 書き出しのメニューを開いたまま、×ボタンで保存するかを尋ねるダイアログが出ると、何も押さなくても、メニューは閉じる。そのあと、項目があった所を押しても、書き出す場所を尋ねるダイアログは出ない。
+#[test]
+fn question_from_the_close_button_closes_the_export_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    let runner = &mut launched.runner;
+    add_sample_text(runner);
+    open_export_menu(runner);
+    let row = area(runner, EXPORT_PDF);
+
+    launched.exit.on_close();
+    settle(runner);
+
+    assert!(has_question(runner));
+    assert!(!is_export_menu_open(runner));
+    assert!(role_areas(runner, AccessibilityRole::Menu).is_empty());
+    click(runner, row.center());
+    assert!(has_question(runner));
+    assert_eq!(launched.dialog.export_asked(), [""; 0]);
+}
+
+// 書き出しのメニューが開いている間は、選択しているテキストに文字が入らない。
+#[test]
+fn typing_does_not_reach_the_selected_text_behind_the_export_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "sample");
+    let before = panel_names(&runner);
+
+    open_export_menu(&mut runner);
+    runner.write_text("x");
+    runner.sync_and_update();
+
+    assert!(is_export_menu_open(&runner));
+    assert_eq!(panel_names(&runner), before);
 }
 
 // 書き出しのダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。ダイアログは1回出て、画面は、その取り消しの答えを受け取っている。
@@ -152,16 +301,18 @@ fn cancelled_dialog_exports_nothing() {
     assert!(!says_that_the_export_failed(&runner));
 }
 
-// 「保存できませんでした」の表示は、「書き出す」を押すと消える。書き出しのダイアログを取り消しても、戻らない。
+// 「保存できませんでした」の表示は、「書き出す」を押して書き出しのメニューを開いただけでは消えない。メニューの「PNGで書き出す」を選ぶと消える。書き出しのダイアログを取り消しても、戻らない。
 #[test]
-fn save_failure_message_goes_away_when_export_is_pressed() {
+fn save_failure_message_goes_away_when_a_kind_is_chosen_in_the_export_menu() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
     let mut runner = show(&dir, &dialog);
     press_save(&mut runner);
     assert!(says_that_the_save_failed(&runner));
 
-    press_export(&mut runner);
+    open_export_menu(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+    choose_in_the_export_menu(&mut runner, EXPORT_PNG);
 
     assert!(!says_that_the_save_failed(&runner));
 }
@@ -189,15 +340,15 @@ fn chosen_place_gets_a_png_of_the_size_of_the_sheet() {
     assert_eq!(file_names(&dir), ["red.png", "sample.png", "settings.json"]);
 }
 
-// 書き出す場所の拡張子が`.pdf`のときは、その場所に、1ページのPDFのファイルが書かれる。ページの大きさは、台紙のピクセル数を144dpiでptにした値である。ドロップした画像は、元のピクセル数のまま入る。画面には、何も表示されず、フォルダーに、ほかのファイルは残らない。
+// 「PDFで書き出す」で場所を選ぶと、その場所に、1ページのPDFのファイルが書かれる。ページの大きさは、台紙のピクセル数を144dpiでptにした値である。ドロップした画像は、元のピクセル数のまま入る。画面には、何も表示されず、フォルダーに、ほかのファイルは残らない。
 #[test]
-fn chosen_place_with_the_pdf_extension_gets_a_pdf_of_one_page() {
+fn chosen_place_of_a_pdf_export_gets_a_pdf_of_one_page() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::exporting(dir.path().join("sample.PDF"));
     let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, (600, 400), 1., dialog.dialogs());
     drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
 
-    press_export(&mut runner);
+    press_export_as(&mut runner, EXPORT_PDF);
 
     let bytes = std::fs::read(dir.path().join("sample.PDF")).expect("missing the exported PDF");
     let pdf = String::from_utf8_lossy(&bytes);
@@ -207,6 +358,27 @@ fn chosen_place_with_the_pdf_extension_gets_a_pdf_of_one_page() {
     assert!(pdf.contains("/Width 100\n") && pdf.contains("/Height 100\n"));
     assert!(!says_that_the_export_failed(&runner));
     assert_eq!(file_names(&dir), ["red.png", "sample.PDF", "settings.json"]);
+}
+
+// 書き出すファイルの種類は、選んだメニューの項目で決まり、場所の拡張子では決まらない。「PDFで書き出す」で`sample.png`を選ぶと、`sample.png.pdf`にPDFが書かれる。「PNGで書き出す」で`sample.pdf`を選ぶと、`sample.pdf.png`にPNGが書かれる。
+#[test]
+fn kind_of_the_exported_file_follows_the_menu_and_not_the_extension() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::exporting(dir.path().join("sample.png"));
+    let mut runner = show(&dir, &dialog);
+
+    press_export_as(&mut runner, EXPORT_PDF);
+    dialog.export(Some(dir.path().join("sample.pdf")));
+    press_export(&mut runner);
+
+    let pdf = std::fs::read(dir.path().join("sample.png.pdf")).expect("missing the PDF");
+    assert!(pdf.starts_with(b"%PDF-"));
+    let png = image::open(dir.path().join("sample.pdf.png")).expect("missing the PNG");
+    assert_eq!((png.width(), png.height()), (600, 400));
+    assert_eq!(
+        file_names(&dir),
+        ["sample.pdf.png", "sample.png.pdf", "settings.json"]
+    );
 }
 
 // 台紙が縮めて表示されていても、PNGの大きさは、台紙のピクセル数と同じである。画像も、縮まずに、元の大きさで描かれる。

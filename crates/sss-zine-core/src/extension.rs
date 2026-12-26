@@ -2,13 +2,9 @@ use std::path::{Path, PathBuf};
 
 use sss_zine_document::ZINE_EXTENSION;
 
-/// The extension of the PNG file that the sheet is exported to, without the dot.
-pub const PNG_EXTENSION: &str = "png";
+use crate::ExportKind;
 
-/// The extension of the PDF file that the sheet is exported to, without the dot.
-pub const PDF_EXTENSION: &str = "pdf";
-
-pub(crate) fn has_extension(path: &Path, extension: &str) -> bool {
+fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension()
         .is_some_and(|found| found.eq_ignore_ascii_case(extension))
 }
@@ -27,8 +23,8 @@ pub(crate) fn save_name_of(file_name: &str) -> String {
     renamed(file_name, ZINE_EXTENSION)
 }
 
-pub(crate) fn export_name_of(file_name: &str) -> String {
-    renamed(file_name, PNG_EXTENSION)
+pub(crate) fn export_name_of(file_name: &str, kind: ExportKind) -> String {
+    renamed(file_name, kind.extension())
 }
 
 fn renamed(file_name: &str, extension: &str) -> String {

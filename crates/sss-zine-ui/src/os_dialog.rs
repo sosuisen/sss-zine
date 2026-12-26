@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{PDF_EXTENSION, PNG_EXTENSION};
+use sss_zine_core::ExportKind;
 use sss_zine_document::ZINE_EXTENSION;
 
 use crate::FileDialogs;
@@ -44,18 +44,22 @@ fn ask_background_image_path() -> impl Future<Output = Option<PathBuf>> {
     )
 }
 
-fn ask_export_path(default_name: String) -> impl Future<Output = Option<PathBuf>> {
-    ask(t!("png-filter"), &[PNG_EXTENSION], move |dialog| {
-        dialog
-            .add_filter(t!("pdf-filter"), &[PDF_EXTENSION])
-            .set_file_name(default_name)
-            .save_file()
+fn ask_export_path(
+    kind: ExportKind,
+    default_name: String,
+) -> impl Future<Output = Option<PathBuf>> {
+    let filter_name = match kind {
+        ExportKind::Png => t!("png-filter"),
+        ExportKind::Pdf => t!("pdf-filter"),
+    };
+    ask(filter_name, [kind.extension()], move |dialog| {
+        dialog.set_file_name(default_name).save_file()
     })
 }
 
 fn ask<F>(
     filter_name: String,
-    extensions: &'static [&'static str],
+    extensions: impl AsRef<[&'static str]> + 'static,
     show: impl FnOnce(rfd::AsyncFileDialog) -> F + 'static,
 ) -> impl Future<Output = Option<PathBuf>>
 where
@@ -63,7 +67,7 @@ where
 {
     let window_id = Platform::window_id();
     let dialog = Platform::get().post_callback(move |context| {
-        let dialog = rfd::AsyncFileDialog::new().add_filter(filter_name, extensions);
+        let dialog = rfd::AsyncFileDialog::new().add_filter(filter_name, extensions.as_ref());
         show(match context.windows.get(&window_id) {
             Some(window) => dialog.set_parent(window.window()),
             None => dialog,

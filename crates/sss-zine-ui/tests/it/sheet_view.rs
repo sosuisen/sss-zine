@@ -64,7 +64,7 @@ pub(super) fn cancelled_dialogs() -> FileDialogs {
     FileDialogs::new(
         |_| async { None },
         || async { None },
-        |_| async { None },
+        |_, _| async { None },
         || async { None },
     )
 }

@@ -6,6 +6,7 @@ use super::SHORTCUT_KEY;
 use super::deselecting::button;
 use super::dragging::{drag, point, send_right_button};
 use super::drawing_menu::{open_menu, role_areas};
+use super::exporting::{is_export_menu_open, open_export_menu};
 use super::number_sliders::{open_slider, slider_values};
 use super::object_opacity::opened;
 use super::rotated_objects::text_file;
@@ -298,6 +299,28 @@ fn clicking_the_sheet_while_a_menu_is_open_only_closes_the_menu() {
 
     assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
     assert_selected(&runner, selected);
+}
+
+// 書き出しのメニューが開いているときに、台紙の上の選ばれていないオブジェクトをクリックすると、メニューが閉じるだけで、選択は変わらない。台紙のオブジェクトのない所と、台紙のまわりの表示の範囲をクリックしても、同じである。
+#[test]
+fn clicking_the_sheet_or_around_it_while_the_export_menu_is_open_only_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let images = image_areas(&runner);
+    let sheet = sheet_area(&runner);
+    for place in [
+        images[0].center(),
+        (sheet.left + 200., sheet.bottom() - 20.),
+        (sheet.left / 2., sheet.center().1),
+    ] {
+        open_export_menu(&mut runner);
+        assert!(is_export_menu_open(&runner));
+
+        click(&mut runner, place);
+
+        assert!(!is_export_menu_open(&runner), "{place:?}");
+        assert_selected(&runner, images[1]);
+    }
 }
 
 // 不透明度のスライダーが開いているときに、台紙のオブジェクトのない所をクリックすると、スライダーが閉じるだけで、選択は変わらない。

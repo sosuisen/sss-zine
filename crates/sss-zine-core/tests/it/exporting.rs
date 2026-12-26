@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
+use sss_zine_core::{Effect, Event, ExportKind, FileEffect, Model, ScreenEffect};
 use sss_zine_document::Sheet;
 
 use super::images::{drop_at, model_with_sheet, png};
@@ -11,7 +11,10 @@ use super::saving::{
 };
 
 fn export_to(model: &mut Model, path: &str) -> (Sheet, PathBuf) {
-    let mut effects = model.handle(Event::ExportPathChosen(PathBuf::from(path)));
+    let mut effects = model.handle(Event::ExportPathChosen {
+        kind: ExportKind::Png,
+        path: PathBuf::from(path),
+    });
     let Some(Effect::Screen(ScreenEffect::DrawSheetPng { sheet, path })) = effects.pop() else {
         panic!("missing the effect that draws the sheet");
     };
@@ -33,59 +36,70 @@ fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
     })
 }
 
-// 「書き出す」が押されると、モデルは、PNGを書き出す場所を尋ねるエフェクトを返す。選択なし、画像を選択中、テキストオブジェクトを選択中のどの状態でも同じで、台紙も選択も変わらない。既定のファイル名は、ドロップした画像のある台紙ではその画像からできた名前である。ほかの台紙では決めず、画面が言語に合わせて作る。
+// 書き出しの種類が選ばれると、モデルは、その種類のファイルを書き出す場所を尋ねるエフェクトを返す。選択なし、画像を選択中、テキストオブジェクトを選択中のどの状態でも同じで、台紙も選択も変わらない。既定のファイル名は、ドロップした画像のある台紙ではその画像からできた名前で、拡張子は選んだ種類のものである。ほかの台紙では決めず、画面が言語に合わせて作る。
 #[test]
 fn pressing_export_returns_the_effect_that_asks_where_to_export() {
-    let names = [None, Some("sample.png".to_owned()), None];
-    for (mut model, default_name) in models_in_every_selection_state().into_iter().zip(names) {
-        let sheet = model.sheet().cloned();
-        let selection = model.selection();
-
-        let effects = model.handle(Event::ExportPressed);
-
-        assert_eq!(
-            effects,
-            [Effect::Screen(ScreenEffect::AskExportPath { default_name })],
-            "{selection:?}"
-        );
-        assert_eq!(model.sheet().cloned(), sheet);
-        assert_eq!(model.selection(), selection);
-    }
-}
-
-// 「書き出す」のエフェクトは、保存の名前の最後の拡張子を`.png`に替えた名前を持つ。保存の名前は、開いているファイルがあるときはそのファイルの名前で、ないときはドロップした画像からできた名前である。
-#[test]
-fn export_is_asked_with_the_save_name_turned_into_png() {
-    let mut dropped = model_with_sheet();
-    drop_at(&mut dropped, &png("photo.JPG", 20, 10), 500., 400.);
-    let mut saved = model_with_sheet();
-    saved_as(&mut saved, "folder/archive.tar.zine");
-    let mut dropped_and_saved = model_with_sheet();
-    drop_at(
-        &mut dropped_and_saved,
-        &png("photo.JPG", 20, 10),
-        500.,
-        400.,
-    );
-    saved_as(&mut dropped_and_saved, "folder/サンプル 1.zine");
-
-    for (mut model, name) in [
-        (dropped, "photo.png"),
-        (saved, "archive.tar.png"),
-        (dropped_and_saved, "サンプル 1.png"),
+    for (kind, dropped_name) in [
+        (ExportKind::Png, "sample.png"),
+        (ExportKind::Pdf, "sample.pdf"),
     ] {
-        let effects = model.handle(Event::ExportPressed);
+        let names = [None, Some(dropped_name.to_owned()), None];
+        for (mut model, default_name) in models_in_every_selection_state().into_iter().zip(names) {
+            let sheet = model.sheet().cloned();
+            let selection = model.selection();
 
-        assert_eq!(
-            effects,
-            [Effect::Screen(ScreenEffect::AskExportPath {
-                default_name: Some(name.to_owned())
-            })]
-        );
+            let effects = model.handle(Event::ExportPressed(kind));
+
+            assert_eq!(
+                effects,
+                [Effect::Screen(ScreenEffect::AskExportPath {
+                    kind,
+                    default_name
+                })],
+                "{kind:?} {selection:?}"
+            );
+            assert_eq!(model.sheet().cloned(), sheet);
+            assert_eq!(model.selection(), selection);
+        }
     }
 }
 
-// 書き出す場所が選ばれると、モデルは、台紙をPNGに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれた場所を持つ。どの選択の状態でも同じで、台紙も選択も変わらない。
+// 書き出す場所を尋ねるエフェクトは、保存の名前の最後の拡張子を、選んだ種類の拡張子に替えた名前を持つ。保存の名前は、開いているファイルがあるときはそのファイルの名前で、ないときはドロップした画像からできた名前である。
+#[test]
+fn export_is_asked_with_the_save_name_turned_into_the_chosen_kind() {
+    for (kind, extension) in [(ExportKind::Png, "png"), (ExportKind::Pdf, "pdf")] {
+        let mut dropped = model_with_sheet();
+        drop_at(&mut dropped, &png("photo.JPG", 20, 10), 500., 400.);
+        let mut saved = model_with_sheet();
+        saved_as(&mut saved, "folder/archive.tar.zine");
+        let mut dropped_and_saved = model_with_sheet();
+        drop_at(
+            &mut dropped_and_saved,
+            &png("photo.JPG", 20, 10),
+            500.,
+            400.,
+        );
+        saved_as(&mut dropped_and_saved, "folder/サンプル 1.zine");
+
+        for (mut model, name) in [
+            (dropped, "photo"),
+            (saved, "archive.tar"),
+            (dropped_and_saved, "サンプル 1"),
+        ] {
+            let effects = model.handle(Event::ExportPressed(kind));
+
+            assert_eq!(
+                effects,
+                [Effect::Screen(ScreenEffect::AskExportPath {
+                    kind,
+                    default_name: Some(format!("{name}.{extension}"))
+                })]
+            );
+        }
+    }
+}
+
+// PNGの書き出しで場所が選ばれると、モデルは、台紙をPNGに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれた場所を持つ。どの選択の状態でも同じで、台紙も選択も変わらない。
 #[test]
 fn choosing_the_export_path_returns_the_effect_that_draws_the_sheet() {
     for mut model in models_in_every_selection_state() {
@@ -101,13 +115,15 @@ fn choosing_the_export_path_returns_the_effect_that_draws_the_sheet() {
     }
 }
 
-// 選ばれた場所の拡張子が`.png`でないときは、末尾に`.png`が足される。`.png`のときは、そのままである。大文字と小文字は区別しない。
+// PNGの書き出しでは、選ばれた場所の拡張子が`.png`でないときは、末尾に`.png`が足される。`.png`のときは、そのままである。大文字と小文字は区別しない。拡張子が`.pdf`の場所も、PNGになる。
 #[test]
 fn chosen_path_without_the_png_extension_gets_it() {
     for (chosen, drawn) in [
         ("sample", "sample.png"),
         ("sample.txt", "sample.txt.png"),
         ("sample.zine", "sample.zine.png"),
+        ("sample.pdf", "sample.pdf.png"),
+        ("sample.PDF", "sample.PDF.png"),
         ("sample.pngx", "sample.pngx.png"),
         ("folder/sample", "folder/sample.png"),
         ("sample.png", "sample.png"),
@@ -122,52 +138,57 @@ fn chosen_path_without_the_png_extension_gets_it() {
     }
 }
 
-// 選ばれた場所の拡張子が`.pdf`のときは、モデルは、台紙をPDFに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれたままの場所を持つ。大文字と小文字は区別しない。どの選択の状態でも同じで、台紙も選択も変わらない。
+// PDFの書き出しで場所が選ばれると、モデルは、台紙をPDFに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれた場所を持つ。どの選択の状態でも同じで、台紙も選択も変わらない。
 #[test]
-fn choosing_a_path_with_the_pdf_extension_returns_the_effect_that_draws_a_pdf() {
-    for chosen in [
-        "sample.pdf",
-        "sample.PDF",
-        "folder/sample.Pdf",
-        "sample.png.pdf",
-    ] {
-        for mut model in models_in_every_selection_state() {
-            let sheet = model.sheet().cloned();
-            let selection = model.selection();
+fn choosing_the_path_of_a_pdf_export_returns_the_effect_that_draws_a_pdf() {
+    for mut model in models_in_every_selection_state() {
+        let sheet = model.sheet().cloned();
+        let selection = model.selection();
 
-            let effects = model.handle(Event::ExportPathChosen(PathBuf::from(chosen)));
+        let effects = model.handle(Event::ExportPathChosen {
+            kind: ExportKind::Pdf,
+            path: PathBuf::from("sample.pdf"),
+        });
 
-            assert_eq!(
-                effects,
-                [Effect::Screen(ScreenEffect::DrawSheetPdf {
-                    sheet: sheet.clone().expect("the model has a sheet"),
-                    path: PathBuf::from(chosen),
-                })],
-                "{chosen} {selection:?}"
-            );
-            assert_eq!(model.sheet().cloned(), sheet);
-            assert_eq!(model.selection(), selection);
-        }
+        assert_eq!(
+            effects,
+            [Effect::Screen(ScreenEffect::DrawSheetPdf {
+                sheet: sheet.clone().expect("the model has a sheet"),
+                path: PathBuf::from("sample.pdf"),
+            })],
+            "{selection:?}"
+        );
+        assert_eq!(model.sheet().cloned(), sheet);
+        assert_eq!(model.selection(), selection);
     }
 }
 
-// 拡張子が`.pdf`でない場所は、名前やフォルダーに`pdf`があっても、PNGに描くエフェクトになる。
+// PDFの書き出しでは、選ばれた場所の拡張子が`.pdf`でないときは、末尾に`.pdf`が足される。`.pdf`のときは、そのままである。大文字と小文字は区別しない。拡張子が`.png`の場所も、PDFになる。
 #[test]
-fn path_that_only_looks_like_a_pdf_is_drawn_as_a_png() {
+fn chosen_path_without_the_pdf_extension_gets_it() {
     for (chosen, drawn) in [
-        ("sample.pdfx", "sample.pdfx.png"),
-        ("sample.pdf.png", "sample.pdf.png"),
-        ("folder.pdf/sample", "folder.pdf/sample.png"),
-        ("pdf", "pdf.png"),
-        (".pdf", ".pdf.png"),
-        ("sample.pdf.", "sample.pdf..png"),
-        ("sample.pdf ", "sample.pdf .png"),
+        ("sample", "sample.pdf"),
+        ("sample.txt", "sample.txt.pdf"),
+        ("sample.png", "sample.png.pdf"),
+        ("sample.PNG", "sample.PNG.pdf"),
+        ("sample.pdfx", "sample.pdfx.pdf"),
+        ("folder/sample", "folder/sample.pdf"),
+        ("sample.pdf", "sample.pdf"),
+        ("sample.PDF", "sample.PDF"),
+        ("folder/sample.Pdf", "folder/sample.Pdf"),
+        ("folder.pdf/sample", "folder.pdf/sample.pdf"),
     ] {
         let mut model = model_with_sheet();
 
-        let (_, path) = export_to(&mut model, chosen);
+        let effects = model.handle(Event::ExportPathChosen {
+            kind: ExportKind::Pdf,
+            path: PathBuf::from(chosen),
+        });
 
-        assert_eq!(path, PathBuf::from(drawn), "{chosen}");
+        let [Effect::Screen(ScreenEffect::DrawSheetPdf { path, .. })] = effects.as_slice() else {
+            panic!("missing the effect that draws the PDF: {chosen}");
+        };
+        assert_eq!(path, &PathBuf::from(drawn), "{chosen}");
     }
 }
 
@@ -250,7 +271,7 @@ fn successful_write_of_the_png_file_changes_nothing() {
     }
 }
 
-// 書き出しの失敗は、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。「書き出す」を押したときも消える。PNGを描けなかった失敗でも、ファイルを書けなかった失敗でも同じである。
+// 書き出しの失敗は、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。書き出しの種類を選んだときも消える。PNGを描けなかった失敗でも、ファイルを書けなかった失敗でも同じである。
 #[test]
 fn failed_export_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
@@ -292,18 +313,21 @@ fn failed_save_is_not_kept_as_a_failed_export() {
     assert!(!model.has_export_failed());
 }
 
-// 台紙が作られる前に「書き出す」が押されたイベントが届くと、panicする。
+// 台紙が作られる前に書き出しの種類が選ばれたイベントが届くと、panicする。
 #[test]
 #[should_panic]
 fn export_pressed_event_panics_before_the_sheet_is_made() {
-    Model::new(None).handle(Event::ExportPressed);
+    Model::new(None).handle(Event::ExportPressed(ExportKind::Png));
 }
 
 // 台紙が作られる前に書き出す場所が選ばれたイベントが届くと、panicする。
 #[test]
 #[should_panic]
 fn export_path_chosen_event_panics_before_the_sheet_is_made() {
-    Model::new(None).handle(Event::ExportPathChosen(PathBuf::from("sample.png")));
+    Model::new(None).handle(Event::ExportPathChosen {
+        kind: ExportKind::Png,
+        path: PathBuf::from("sample.png"),
+    });
 }
 
 // 台紙が作られる前に書き出しのダイアログが取り消されたイベントが届くと、panicする。
