@@ -20,14 +20,14 @@ fn export_to(model: &mut Model, path: &str) -> (Sheet, PathBuf) {
 }
 
 fn drawn(model: &mut Model, bytes: Option<Vec<u8>>) -> Vec<Effect> {
-    model.handle(Event::SheetPngDrawn {
+    model.handle(Event::ExportDrawn {
         path: PathBuf::from("sample.png"),
         bytes,
     })
 }
 
 fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
-    model.handle(Event::PngFileWritten {
+    model.handle(Event::ExportFileWritten {
         path: PathBuf::from("sample.png"),
         succeeded,
     })
@@ -122,6 +122,55 @@ fn chosen_path_without_the_png_extension_gets_it() {
     }
 }
 
+// 選ばれた場所の拡張子が`.pdf`のときは、モデルは、台紙をPDFに描くエフェクトを返す。エフェクトは、今の台紙と、選ばれたままの場所を持つ。大文字と小文字は区別しない。どの選択の状態でも同じで、台紙も選択も変わらない。
+#[test]
+fn choosing_a_path_with_the_pdf_extension_returns_the_effect_that_draws_a_pdf() {
+    for chosen in [
+        "sample.pdf",
+        "sample.PDF",
+        "folder/sample.Pdf",
+        "sample.png.pdf",
+    ] {
+        for mut model in models_in_every_selection_state() {
+            let sheet = model.sheet().cloned();
+            let selection = model.selection();
+
+            let effects = model.handle(Event::ExportPathChosen(PathBuf::from(chosen)));
+
+            assert_eq!(
+                effects,
+                [Effect::Screen(ScreenEffect::DrawSheetPdf {
+                    sheet: sheet.clone().expect("the model has a sheet"),
+                    path: PathBuf::from(chosen),
+                })],
+                "{chosen} {selection:?}"
+            );
+            assert_eq!(model.sheet().cloned(), sheet);
+            assert_eq!(model.selection(), selection);
+        }
+    }
+}
+
+// 拡張子が`.pdf`でない場所は、名前やフォルダーに`pdf`があっても、PNGに描くエフェクトになる。
+#[test]
+fn path_that_only_looks_like_a_pdf_is_drawn_as_a_png() {
+    for (chosen, drawn) in [
+        ("sample.pdfx", "sample.pdfx.png"),
+        ("sample.pdf.png", "sample.pdf.png"),
+        ("folder.pdf/sample", "folder.pdf/sample.png"),
+        ("pdf", "pdf.png"),
+        (".pdf", ".pdf.png"),
+        ("sample.pdf.", "sample.pdf..png"),
+        ("sample.pdf ", "sample.pdf .png"),
+    ] {
+        let mut model = model_with_sheet();
+
+        let (_, path) = export_to(&mut model, chosen);
+
+        assert_eq!(path, PathBuf::from(drawn), "{chosen}");
+    }
+}
+
 // 書き出しのダイアログが取り消されても、台紙も選択も変わらず、エフェクトも返らない。どの選択の状態でも同じである。
 #[test]
 fn cancelling_the_export_dialog_changes_nothing() {
@@ -148,7 +197,7 @@ fn drawn_png_returns_the_effect_that_writes_it() {
 
         assert_eq!(
             effects,
-            [Effect::File(FileEffect::WritePngFile {
+            [Effect::File(FileEffect::WriteExportFile {
                 path: PathBuf::from("sample.png"),
                 bytes: vec![1, 2, 3],
             })],
@@ -267,13 +316,13 @@ fn export_cancelled_event_panics_before_the_sheet_is_made() {
 // 台紙が作られる前に台紙を描いた結果が届くと、panicする。
 #[test]
 #[should_panic]
-fn sheet_png_drawn_event_panics_before_the_sheet_is_made() {
+fn export_drawn_event_panics_before_the_sheet_is_made() {
     drawn(&mut Model::new(None), Some(vec![1, 2, 3]));
 }
 
 // 台紙が作られる前にPNGのファイルを書いた結果が届くと、panicする。
 #[test]
 #[should_panic]
-fn png_file_written_event_panics_before_the_sheet_is_made() {
+fn export_file_written_event_panics_before_the_sheet_is_made() {
     written(&mut Model::new(None), true);
 }

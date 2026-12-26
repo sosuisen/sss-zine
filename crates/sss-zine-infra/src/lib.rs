@@ -104,9 +104,9 @@ impl Infra {
                 let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
             }
-            FileEffect::WritePngFile { path, bytes } => {
+            FileEffect::WriteExportFile { path, bytes } => {
                 let succeeded = replace_file(&path, &bytes).is_ok();
-                Some(Event::PngFileWritten { path, succeeded })
+                Some(Event::ExportFileWritten { path, succeeded })
             }
             FileEffect::ReadSaveFile { path, max_size } => {
                 let bytes = read_within(&path, max_size);

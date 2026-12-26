@@ -310,7 +310,7 @@ pub enum Event {
     /// The artist pressed the eye button of an object in the object panel.
     ///
     /// The object is shown or hidden. A hidden object is not drawn on the sheet, in the
-    /// exported PNG or in the thumbnail, and a press on the sheet does not select it. The
+    /// exported PNG, in the exported PDF or in the thumbnail, and a press on the sheet does not select it. The
     /// selection does not change.
     VisibilityChanged {
         /// The object.
@@ -441,38 +441,41 @@ pub enum Event {
     LeaveCancelPressed,
     /// The artist pressed the export button.
     ///
-    /// The model asks where to write the PNG file with
+    /// The model asks where to write the exported file with
     /// [`ScreenEffect::AskExportPath`](crate::ScreenEffect::AskExportPath).
     ExportPressed,
-    /// The artist chose where to write the PNG file, in the dialog of the OS.
+    /// The artist chose where to write the exported file, in the dialog of the OS.
     ///
-    /// The model asks to draw the sheet with
-    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng).
-    /// A path without the extension `.png` gets it at the end.
+    /// For a path with the extension `.pdf`, in small or capital letters, the model asks to
+    /// draw the sheet with [`ScreenEffect::DrawSheetPdf`](crate::ScreenEffect::DrawSheetPdf).
+    /// For any other path, it asks with
+    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng), and a path without
+    /// the extension `.png` gets it at the end.
     ExportPathChosen(PathBuf),
-    /// The artist closed the dialog of the OS without a place to write the PNG file.
+    /// The artist closed the dialog of the OS without a place to write the exported file.
     ///
     /// Nothing changes.
     ExportCancelled,
-    /// The sheet that [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng) named
-    /// was drawn, or could not be drawn.
+    /// The sheet that [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng) or
+    /// [`ScreenEffect::DrawSheetPdf`](crate::ScreenEffect::DrawSheetPdf) named was drawn, or
+    /// could not be drawn.
     ///
-    /// The model asks to write the image with
-    /// [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile).
+    /// The model asks to write the bytes with
+    /// [`FileEffect::WriteExportFile`](crate::FileEffect::WriteExportFile).
     /// The model keeps a failure until the next thing that the artist does.
     /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
-    SheetPngDrawn {
-        /// The file that the image is for.
+    ExportDrawn {
+        /// The file that the bytes are for.
         path: PathBuf,
-        /// The PNG image. [`None`] when the sheet could not be drawn.
+        /// The PNG image or the PDF. [`None`] when the sheet could not be drawn.
         bytes: Option<Vec<u8>>,
     },
-    /// The file that [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile) named was
+    /// The file that [`FileEffect::WriteExportFile`](crate::FileEffect::WriteExportFile) named was
     /// written, or could not be written.
     ///
     /// The model keeps a failure until the next thing that the artist does.
     /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
-    PngFileWritten {
+    ExportFileWritten {
         /// The file.
         path: PathBuf,
         /// Whether the file was written.

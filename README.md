@@ -5,7 +5,7 @@
 sss-zine is a simple layout tool for people who draw.
 
 - You can put images, text, and shapes on a base sheet to make one composition.
-- You can export the composition as one PNG image.
+- You can export the composition as one PNG image, or as a PDF of one page.
 - You can make shapes with drawing functions.
 
 I like to put geometric artwork in my compositions.
@@ -31,7 +31,7 @@ The folder `LICENSES` of the zip file holds the license of each drawing function
 
 ## What sss-zine does not do
 
-- It does not export PDF files. It does not do imposition. It does not manage many pages or their order.
+- It does not export a PDF of many pages. It does not do imposition. It does not manage many pages or their order.
   - Another tool, [sss-fold](https://github.com/sosuisen/sss-fold), can do these.
 - It does not edit images. You cannot draw on images or crop them.
 

@@ -189,6 +189,26 @@ fn chosen_place_gets_a_png_of_the_size_of_the_sheet() {
     assert_eq!(file_names(&dir), ["red.png", "sample.png", "settings.json"]);
 }
 
+// 書き出す場所の拡張子が`.pdf`のときは、その場所に、1ページのPDFのファイルが書かれる。ページの大きさは、台紙のピクセル数を144dpiでptにした値である。ドロップした画像は、元のピクセル数のまま入る。画面には、何も表示されず、フォルダーに、ほかのファイルは残らない。
+#[test]
+fn chosen_place_with_the_pdf_extension_gets_a_pdf_of_one_page() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::exporting(dir.path().join("sample.PDF"));
+    let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, (600, 400), 1., dialog.dialogs());
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+
+    press_export(&mut runner);
+
+    let bytes = std::fs::read(dir.path().join("sample.PDF")).expect("missing the exported PDF");
+    let pdf = String::from_utf8_lossy(&bytes);
+    assert!(pdf.starts_with("%PDF-"));
+    assert_eq!(pdf.matches("/Type /Page\n").count(), 1);
+    assert!(pdf.contains("/MediaBox [0 0 300 200]"), "{pdf}");
+    assert!(pdf.contains("/Width 100\n") && pdf.contains("/Height 100\n"));
+    assert!(!says_that_the_export_failed(&runner));
+    assert_eq!(file_names(&dir), ["red.png", "sample.PDF", "settings.json"]);
+}
+
 // 台紙が縮めて表示されていても、PNGの大きさは、台紙のピクセル数と同じである。画像も、縮まずに、元の大きさで描かれる。
 #[test]
 fn png_of_a_sheet_shown_shrunk_has_the_size_of_the_sheet() {

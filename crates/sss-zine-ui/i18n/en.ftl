@@ -113,6 +113,7 @@ open-failed-newer-version = A newer version of sss-zine saved this file. Update 
 open = Open
 zine-filter = sss-zine files
 png-filter = PNG images
+pdf-filter = PDF documents
 image-filter = PNG, JPEG, BMP, GIF and WebP images
 object-panel = Object panel
 no-objects = No objects

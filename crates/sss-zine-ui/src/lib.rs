@@ -108,7 +108,7 @@ pub use object_look::{ShownText, shown_text_of};
 use object_options::ObjectOptions;
 pub use objects::shown_handles;
 pub use rotate_cursor::RotateCursor;
-use sheet_png::{draw_sheet_png, draw_thumbnail};
+use sheet_png::{draw_sheet_pdf, draw_sheet_png, draw_thumbnail};
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 #[cfg(feature = "testing")]
@@ -482,6 +482,16 @@ fn run_screen_effects(
                     ModelEvent::ThumbnailDrawn { path, png },
                 );
             }
+            ScreenEffect::DrawSheetPdf { sheet, path } => {
+                let bytes = Some(draw_sheet_pdf(&sheet));
+                dispatch_event(
+                    shell,
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::ExportDrawn { path, bytes },
+                );
+            }
             ScreenEffect::DrawSheetPng { sheet, path } => {
                 let bytes = draw_sheet_png(&sheet);
                 dispatch_event(
@@ -489,7 +499,7 @@ fn run_screen_effects(
                     store,
                     dispatcher,
                     dialogs,
-                    ModelEvent::SheetPngDrawn { path, bytes },
+                    ModelEvent::ExportDrawn { path, bytes },
                 );
             }
         }

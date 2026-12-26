@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::PNG_EXTENSION;
+use sss_zine_core::{PDF_EXTENSION, PNG_EXTENSION};
 use sss_zine_document::ZINE_EXTENSION;
 
 use crate::FileDialogs;
@@ -46,7 +46,10 @@ fn ask_background_image_path() -> impl Future<Output = Option<PathBuf>> {
 
 fn ask_export_path(default_name: String) -> impl Future<Output = Option<PathBuf>> {
     ask(t!("png-filter"), &[PNG_EXTENSION], move |dialog| {
-        dialog.set_file_name(default_name).save_file()
+        dialog
+            .add_filter(t!("pdf-filter"), &[PDF_EXTENSION])
+            .set_file_name(default_name)
+            .save_file()
     })
 }
 

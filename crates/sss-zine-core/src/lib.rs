@@ -30,7 +30,7 @@ pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{
     Arrow, DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent,
 };
-pub use extension::PNG_EXTENSION;
+pub use extension::{PDF_EXTENSION, PNG_EXTENSION};
 pub use language::Language;
 pub use model::{
     Leave, Model, OpenFailure, SelectedDrawing, SelectedImage, SelectedObject, SelectedText,

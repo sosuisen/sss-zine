@@ -15,7 +15,9 @@ use crate::{
     WindowSize,
     dialog_position::{DialogPosition, DialogPositions, FloatingDialog},
     drawing::PendingCall,
-    extension::{PNG_EXTENSION, export_name_of, save_name_of, with_extension},
+    extension::{
+        PDF_EXTENSION, PNG_EXTENSION, export_name_of, has_extension, save_name_of, with_extension,
+    },
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
@@ -512,7 +514,7 @@ impl Model {
 
     /// Returns whether the last export of the sheet failed.
     ///
-    /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
+    /// It is true from a sheet that could not be drawn, or a failed write of the exported file,
     /// until the next thing that the artist does.
     pub fn has_export_failed(&self) -> bool {
         self.has_export_failed
@@ -683,9 +685,9 @@ impl Model {
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
-            Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
+            Event::ExportDrawn { path, bytes } => return self.write_export(path, bytes),
             Event::ThumbnailDrawn { path, png } => return self.thumbnail_drawn(&path, png),
-            Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
+            Event::ExportFileWritten { succeeded, .. } => self.export_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
@@ -1089,19 +1091,22 @@ impl Model {
             .sheet
             .clone()
             .expect("contract: ExportPathChosen must not arrive before the sheet is made");
+        if has_extension(&path, PDF_EXTENSION) {
+            return vec![Effect::Screen(ScreenEffect::DrawSheetPdf { sheet, path })];
+        }
         vec![Effect::Screen(ScreenEffect::DrawSheetPng {
             sheet,
             path: with_extension(path, PNG_EXTENSION),
         })]
     }
 
-    fn write_png(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
+    fn write_export(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
-            "contract: SheetPngDrawn must not arrive before the sheet is made"
+            "contract: ExportDrawn must not arrive before the sheet is made"
         );
         match bytes {
-            Some(bytes) => vec![Effect::File(FileEffect::WritePngFile { path, bytes })],
+            Some(bytes) => vec![Effect::File(FileEffect::WriteExportFile { path, bytes })],
             None => {
                 self.has_export_failed = true;
                 Vec::new()
@@ -1109,10 +1114,10 @@ impl Model {
         }
     }
 
-    fn png_file_written(&mut self, succeeded: bool) {
+    fn export_file_written(&mut self, succeeded: bool) {
         assert!(
             self.sheet.is_some(),
-            "contract: PngFileWritten must not arrive before the sheet is made"
+            "contract: ExportFileWritten must not arrive before the sheet is made"
         );
         self.has_export_failed = !succeeded;
     }

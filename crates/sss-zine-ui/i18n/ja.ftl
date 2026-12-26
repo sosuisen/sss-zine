@@ -113,6 +113,7 @@ open-failed-newer-version = 新しい版のsss-zineで保存されたファイ�
 open = 開く
 zine-filter = sss-zineのファイル
 png-filter = PNGの画像
+pdf-filter = PDFの文書
 image-filter = PNG、JPEG、BMP、GIF、WebPの画像
 object-panel = オブジェクトパネル
 no-objects = オブジェクトはありません
