@@ -59,6 +59,17 @@ fn reads_the_name_and_the_description_as_lists_of_texts_in_each_language() {
     );
 }
 
+// メタデータの名前空間が読める。
+#[test]
+fn reads_the_namespace_of_a_plugin() {
+    let metadata = text(
+        r#"{"api_version":1,"namespace":"sosuisen","name":[{"language":"en","text":"Star"}],"description":[]}"#,
+    )
+    .unwrap();
+
+    assert_eq!(metadata.namespace, "sosuisen");
+}
+
 // 表にない項目は、メタデータでも文字の組でも無視される。解説のリストは空でもよい。
 #[test]
 fn ignores_the_keys_that_the_api_does_not_name() {
