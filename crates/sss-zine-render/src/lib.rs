@@ -9,8 +9,9 @@
 //! is twice as wide and twice as high as the sheet. It fails with a [`RenderError`].
 //!
 //! [`render_sheet_png`] does the same for a sheet that is already in memory.
+//! [`render_sheet_pdf`] returns a PDF of one page for such a sheet, with its texts as text.
 //!
-//! Both functions are safe to call on any thread. They need no plugin, because a drawing
+//! These functions are safe to call on any thread. They need no plugin, because a drawing
 //! object is drawn from the SVG in the file. Depend on this crate and on `sss-zine-document`
 //! by path. An app that also uses Freya must use the same version of Freya as sss-zine,
 //! so that it has only one Skia.
@@ -35,6 +36,7 @@ mod images;
 mod line_break;
 mod object;
 mod orientation;
+mod pdf;
 mod png;
 mod resources;
 mod shaping;
@@ -47,6 +49,7 @@ pub use cursor::rotate_cursor_pixels;
 pub use drawings::{bitmap_draws, bitmap_pixels, direct_paints, svg_reads};
 pub use geometry::{Caret, Geometry};
 pub use object::{draw_object, draw_sheet};
+pub use pdf::{RenderedPdf, render_sheet_pdf};
 pub use png::{MAX_PNG_SIDE, RenderError, Rendered, render_png, render_sheet_png};
 pub use resources::Resources;
 pub use text::TextLayout;

@@ -29,6 +29,7 @@ const LIGHT_TOTAL: u64 = 2500;
 pub(crate) struct BitmapLimit {
     pixels: f32,
     is_kept: bool,
+    is_used: bool,
 }
 
 impl BitmapLimit {
@@ -36,6 +37,7 @@ impl BitmapLimit {
         Self {
             pixels: SCREEN_MAX_PIXELS,
             is_kept: true,
+            is_used: true,
         }
     }
 
@@ -44,6 +46,7 @@ impl BitmapLimit {
         Self {
             pixels: size.width() as f32 * size.height() as f32,
             is_kept: true,
+            is_used: true,
         }
     }
 
@@ -52,6 +55,15 @@ impl BitmapLimit {
         Self {
             pixels: Self::of_sheet(sheet).pixels * enlarged * enlarged,
             is_kept: false,
+            is_used: true,
+        }
+    }
+
+    pub(crate) fn no_bitmap() -> Self {
+        Self {
+            pixels: 0.,
+            is_kept: false,
+            is_used: false,
         }
     }
 
@@ -226,7 +238,7 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        if place == Place::Sheet && self.is_light.get() {
+        if !size.limit.is_used || (place == Place::Sheet && self.is_light.get()) {
             self.paint_directly(canvas, area);
         } else {
             self.paint_through_bitmap(canvas, place, area, pixels, size);

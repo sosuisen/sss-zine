@@ -144,3 +144,36 @@ fn fitted_size_has_at_least_one_pixel_on_each_side() {
     assert_eq!(sheet.fitted(16384, 1), (10, 1));
     assert_eq!(sheet.fitted(1, 16384), (1, 10));
 }
+
+// A4の規定値の寸法の台紙は144dpiで、はがきの規定値の寸法の台紙は288dpiである。縦と横を入れ替えた寸法でも、同じである。
+#[test]
+fn sheet_with_the_size_of_the_a4_or_the_postcard_preset_has_the_dpi_of_the_preset() {
+    for (width, height, dpi) in [
+        (1192, 1684, 144),
+        (1684, 1192, 144),
+        (1134, 1678, 288),
+        (1678, 1134, 288),
+    ] {
+        let size = SheetSize::new(width, height).unwrap();
+
+        assert_eq!(size.dpi(), dpi, "{width}x{height}");
+    }
+}
+
+// dpiを持たない規定値の寸法の台紙と、規定値でない寸法の台紙は、144dpiである。幅だけ、高さだけが、はがきの規定値と同じ台紙も、144dpiである。
+#[test]
+fn sheet_with_another_size_has_144_dpi() {
+    for (width, height) in [
+        (1200, 1600),
+        (1000, 1000),
+        (480, 420),
+        (1134, 1600),
+        (1200, 1678),
+        (1134, 1134),
+        (1678, 1678),
+    ] {
+        let size = SheetSize::new(width, height).unwrap();
+
+        assert_eq!(size.dpi(), 144, "{width}x{height}");
+    }
+}
