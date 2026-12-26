@@ -1,12 +1,16 @@
 use std::{
     fmt,
+    path::Path,
     sync::{Mutex, PoisonError},
 };
 
 use skia_safe::pdf;
 use sss_zine_document::Sheet;
 
-use crate::{drawings::BitmapLimit, object::draw_sheet_limited, resources::Resources};
+use crate::{
+    RenderError, drawings::BitmapLimit, object::draw_sheet_limited, png::read_sheet,
+    resources::Resources,
+};
 
 const POINTS_PER_INCH: f32 = 72.;
 
@@ -50,6 +54,22 @@ impl fmt::Debug for RenderedPdf {
             .field("missing_fonts", &self.missing_fonts)
             .finish()
     }
+}
+
+/// Returns the PDF of the sheet that the save file at `zine` holds.
+///
+/// The PDF is the one that [`render_sheet_pdf`] makes from the sheet. The file is read as
+/// [`render_png`](crate::render_png) reads it.
+///
+/// # Errors
+///
+/// Returns [`RenderError::Read`] when the file cannot be read.
+/// Returns [`RenderError::InvalidZine`] when the file is not a save file that
+/// [`read_zine`](sss_zine_document::read_zine) can read. A file of more than
+/// [`MAX_SAVE_FILE_SIZE`](sss_zine_document::MAX_SAVE_FILE_SIZE) bytes is not read to its end,
+/// and is [`ReadZineError::TooLarge`](sss_zine_document::ReadZineError::TooLarge).
+pub fn render_pdf(zine: &Path) -> Result<RenderedPdf, RenderError> {
+    Ok(render_sheet_pdf(&read_sheet(zine)?))
 }
 
 /// Returns the PDF of a sheet. The PDF has one page (ADR 025).
