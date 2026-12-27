@@ -28,7 +28,7 @@ fn ends_url(character: char) -> bool {
 fn url_ranges(text: &str) -> Vec<Range<usize>> {
     let mut ranges: Vec<Range<usize>> = Vec::new();
     for (start, _) in text.match_indices("http") {
-        if ranges.last().is_some_and(|last| start < last.end) {
+        if ranges.last().is_some_and(|last| last.contains(&start)) {
             continue;
         }
         let Some(scheme) = scheme_len(&text[start..]) else {
