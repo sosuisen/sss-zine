@@ -31,3 +31,18 @@ fn part_that_starts_with_http_is_a_link_to_that_url_in_the_pdf() {
     let pdf = String::from_utf8_lossy(rendered.pdf()).into_owned();
     assert_eq!(pdf.matches("/Subtype /Link").count(), 1, "{pdf}");
 }
+
+// `https://`で始まる部分も、リンクになる。1つのテキストにURLがいくつあっても、それぞれがリンクになる。
+#[test]
+fn part_that_starts_with_https_is_a_link_and_each_url_of_a_text_is_a_link() {
+    let rendered = pdf_of("https://example.com/a http://example.com/b\nhttps://example.com/c");
+
+    assert_eq!(
+        urls_of(&rendered),
+        [
+            "https://example.com/a",
+            "http://example.com/b",
+            "https://example.com/c"
+        ]
+    );
+}
