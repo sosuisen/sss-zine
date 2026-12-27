@@ -164,6 +164,10 @@ impl TextLayout {
     ///
     /// It does not turn or mirror the characters, and it draws them fully opaque.
     /// [`draw_object`](crate::draw_object) does the rest.
+    ///
+    /// It also tells the canvas where the URLs of the text are. The canvas of a PDF makes
+    /// links of them, as [`render_sheet_pdf`](crate::render_sheet_pdf) tells. A canvas of pixels
+    /// does nothing with them.
     pub fn draw(&self, canvas: &Canvas, origin: (f32, f32)) {
         let origin = Point::from(origin);
         shaping::paint(canvas, &self.blobs, origin, &self.spec);
