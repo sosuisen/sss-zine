@@ -1,4 +1,4 @@
-use sss_zine_document::{Frame, Object, TextObject, WritingMode};
+use sss_zine_document::{Frame, Object, Opacity, Rotation, TextObject, WritingMode};
 use sss_zine_render::{RenderedPdf, Resources, render_sheet_pdf};
 
 use super::support::{Edges, assert_edges, sheet_of, text_object};
@@ -6,6 +6,9 @@ use super::support::{Edges, assert_edges, sheet_of, text_object};
 const PAGE_HEIGHT: f32 = 210.;
 const POINTS_PER_PIXEL: f32 = 0.5;
 const FRAME: (i64, i64) = (10, 20);
+const SQUARE: (i64, i64) = (200, 200);
+const SQUARE_CENTER: (f32, f32) = (110., 120.);
+const SHORT_URL: &str = "http://a.jp";
 
 fn text_in((width, height): (i64, i64), mode: WritingMode, text: &str) -> TextObject {
     let frame = Frame::whole(FRAME.0, FRAME.1, width, height);
@@ -218,4 +221,108 @@ fn url_in_a_vertical_text_is_a_link_where_its_characters_are() {
     assert_edges(&areas_of(&rendered), &expected);
     let (left, top, right, bottom) = expected[0];
     assert!(bottom - top > (right - left) * 3., "{expected:?}");
+}
+
+fn short_url_in_a_square() -> (Object, Edges) {
+    let text = text_in(SQUARE, WritingMode::HorizontalTb, SHORT_URL);
+    let boxes = boxes_on_sheet(&text, SHORT_URL);
+    assert_eq!(boxes.len(), 1);
+    (Object::Text(text), boxes[0])
+}
+
+// 回転したテキストのリンクは、枠の中心で回したあとのURLの所にある。90度なら、横に長い範囲が、縦に長い範囲になる。
+#[test]
+fn link_of_a_turned_text_is_where_the_url_is_after_the_turn() {
+    let (mut text, (left, top, right, bottom)) = short_url_in_a_square();
+    text.set_rotation(Rotation::new(900).unwrap());
+    let (x, y) = SQUARE_CENTER;
+
+    let rendered = pdf_with(text);
+
+    let turned = (
+        x - (bottom - y),
+        y + (left - x),
+        x - (top - y),
+        y + (right - x),
+    );
+    assert_edges(&areas_of(&rendered), &[turned]);
+    assert_eq!(urls_of(&rendered), [SHORT_URL]);
+}
+
+// 斜めに回転したテキストのリンクは、回したあとのURLを囲む、傾いていない範囲である。
+#[test]
+fn link_of_a_slanted_text_is_the_upright_area_around_the_url() {
+    let (mut text, (left, top, right, bottom)) = short_url_in_a_square();
+    text.set_rotation(Rotation::new(100).unwrap());
+    let (x, y) = SQUARE_CENTER;
+    let (sin, cos) = 10_f32.to_radians().sin_cos();
+    let corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+        .map(|(cx, cy)| (cx - x, cy - y))
+        .map(|(dx, dy)| (x + dx * cos - dy * sin, y + dx * sin + dy * cos));
+    let least = |values: [f32; 4]| values.into_iter().fold(f32::MAX, f32::min);
+    let most = |values: [f32; 4]| values.into_iter().fold(f32::MIN, f32::max);
+
+    let rendered = pdf_with(text);
+
+    let around = (
+        least(corners.map(|corner| corner.0)),
+        least(corners.map(|corner| corner.1)),
+        most(corners.map(|corner| corner.0)),
+        most(corners.map(|corner| corner.1)),
+    );
+    assert_edges(&areas_of(&rendered), &[around]);
+}
+
+// 左右に反転したテキストのリンクは、枠の中心で左右を入れ替えた所にある。上下に反転したテキストでは、上下を入れ替えた所にある。
+#[test]
+fn link_of_a_mirrored_text_is_where_the_url_is_after_the_mirroring() {
+    let (x, y) = SQUARE_CENTER;
+    let (mut sideways, (left, top, right, bottom)) = short_url_in_a_square();
+    sideways.set_flipped_horizontally(true);
+    let (mut upside_down, _) = short_url_in_a_square();
+    upside_down.set_flipped_vertically(true);
+
+    let (sideways, upside_down) = (pdf_with(sideways), pdf_with(upside_down));
+
+    assert_edges(
+        &areas_of(&sideways),
+        &[(2. * x - right, top, 2. * x - left, bottom)],
+    );
+    assert_edges(
+        &areas_of(&upside_down),
+        &[(left, 2. * y - bottom, right, 2. * y - top)],
+    );
+}
+
+// 半透明のテキストでも、リンクは、URLの文字がある所にある。
+#[test]
+fn link_of_a_half_transparent_text_is_where_the_url_is() {
+    let (mut text, area) = short_url_in_a_square();
+    text.set_opacity(Opacity::new(50).unwrap());
+
+    let rendered = pdf_with(text);
+
+    assert_edges(&areas_of(&rendered), &[area]);
+    assert_eq!(urls_of(&rendered), [SHORT_URL]);
+}
+
+// 非表示のテキストのURLは、リンクにならない。
+#[test]
+fn url_of_a_hidden_text_is_not_a_link() {
+    let (mut text, _) = short_url_in_a_square();
+    text.set_visible(false);
+
+    let rendered = pdf_with(text);
+
+    assert_eq!(urls_of(&rendered), [""; 0]);
+}
+
+// URLのあるテキストでも、同じ台紙からは同じバイト列ができる。
+#[test]
+fn same_sheet_with_a_url_gives_the_same_bytes() {
+    let first = pdf_of("あ http://example.com/a https://example.com/b");
+    let second = pdf_of("あ http://example.com/a https://example.com/b");
+
+    assert_eq!(first.pdf(), second.pdf());
+    assert_eq!(urls_of(&first).len(), 2);
 }
