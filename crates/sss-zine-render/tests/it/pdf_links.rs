@@ -70,3 +70,44 @@ fn url_ends_before_a_blank_a_full_width_character_and_a_closing_bracket() {
         assert_eq!(urls_of(&pdf_of(text)), ["http://example.com/a"], "{text}");
     }
 }
+
+// URLの末尾に並んだ半角の句読点は、URLに入らない。途中の句読点は、URLに入る。
+#[test]
+fn half_width_punctuation_at_the_end_of_a_url_is_not_in_the_url() {
+    for (text, url) in [
+        ("詳しくは http://example.com/a.", "http://example.com/a"),
+        ("http://example.com/a, http", "http://example.com/a"),
+        ("http://example.com/a.,;:!?", "http://example.com/a"),
+        ("http://example.com/a.html", "http://example.com/a.html"),
+        (
+            "http://example.com/a?b=1,2;c:d!e.",
+            "http://example.com/a?b=1,2;c:d!e",
+        ),
+        ("(http://example.com/a.)", "http://example.com/a"),
+    ] {
+        assert_eq!(urls_of(&pdf_of(text)), [url], "{text}");
+    }
+}
+
+// `http://`や`https://`のあとにURLの文字がないものは、リンクにならない。URLのないテキストのPDFには、リンクがない。
+#[test]
+fn scheme_without_a_url_after_it_is_not_a_link() {
+    for text in [
+        "http://",
+        "https://",
+        "http:// example.com",
+        "http://.",
+        "http://。",
+        "http://)",
+        "http:/example.com",
+        "ftp://example.com",
+        "example.com",
+        "",
+    ] {
+        let rendered = pdf_of(text);
+
+        assert_eq!(urls_of(&rendered), [""; 0], "{text}");
+        let pdf = String::from_utf8_lossy(rendered.pdf()).into_owned();
+        assert_eq!(pdf.matches("/Annot").count(), 0, "{text}");
+    }
+}
