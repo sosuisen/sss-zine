@@ -1,24 +1,81 @@
-use sss_zine_document::{Frame, Object, WritingMode};
-use sss_zine_render::{RenderedPdf, render_sheet_pdf};
+use sss_zine_document::{Frame, Object, TextObject, WritingMode};
+use sss_zine_render::{RenderedPdf, Resources, render_sheet_pdf};
 
-use super::support::{sheet_of, text_object};
+use super::support::{Edges, assert_edges, sheet_of, text_object};
+
+const PAGE_HEIGHT: f32 = 210.;
+const POINTS_PER_PIXEL: f32 = 0.5;
+const FRAME: (i64, i64) = (10, 20);
+
+fn text_in((width, height): (i64, i64), mode: WritingMode, text: &str) -> TextObject {
+    let frame = Frame::whole(FRAME.0, FRAME.1, width, height);
+    text_object(1, frame, 20, mode, text)
+}
+
+fn pdf_with(object: Object) -> RenderedPdf {
+    render_sheet_pdf(&sheet_of(480, 420, vec![object]))
+}
 
 fn pdf_of(text: &str) -> RenderedPdf {
-    let text = text_object(
-        1,
-        Frame::whole(10, 10, 460, 200),
-        20,
+    pdf_with(Object::Text(text_in(
+        (460, 200),
         WritingMode::HorizontalTb,
         text,
-    );
-    render_sheet_pdf(&sheet_of(480, 420, vec![Object::Text(text)]))
+    )))
+}
+
+fn links_of(rendered: &RenderedPdf) -> Vec<(String, Edges)> {
+    let pdf = String::from_utf8_lossy(rendered.pdf()).into_owned();
+    pdf.split("/Subtype /Link")
+        .skip(1)
+        .map(|link| {
+            let between = |start: &str, end: char| {
+                let rest = link.split(start).nth(1).expect("the link has the key");
+                rest.split(end).next().unwrap_or(rest).to_owned()
+            };
+            let edges: Vec<f32> = between("/Rect [", ']')
+                .split_whitespace()
+                .map(|edge| edge.parse().expect("an edge is a number"))
+                .collect();
+            let across = |edge: f32| edge / POINTS_PER_PIXEL;
+            let down = |edge: f32| (PAGE_HEIGHT - edge) / POINTS_PER_PIXEL;
+            (
+                between("/URI (", ')'),
+                (
+                    across(edges[0]),
+                    down(edges[3]),
+                    across(edges[2]),
+                    down(edges[1]),
+                ),
+            )
+        })
+        .collect()
 }
 
 fn urls_of(rendered: &RenderedPdf) -> Vec<String> {
-    let pdf = String::from_utf8_lossy(rendered.pdf()).into_owned();
-    pdf.split("/URI (")
-        .skip(1)
-        .map(|rest| rest.split(')').next().unwrap_or(rest).to_owned())
+    links_of(rendered).into_iter().map(|(url, _)| url).collect()
+}
+
+fn areas_of(rendered: &RenderedPdf) -> Vec<Edges> {
+    links_of(rendered)
+        .into_iter()
+        .map(|(_, area)| area)
+        .collect()
+}
+
+fn boxes_on_sheet(object: &TextObject, part: &str) -> Vec<Edges> {
+    let text = object.text();
+    let start = text.find(part).expect("the text has the part");
+    let index = |end: usize| text[..end].encode_utf16().count();
+    Resources::with_system_fonts()
+        .text_layout(object, 1.)
+        .geometry()
+        .selection_boxes((index(start), index(start + part.len())))
+        .into_iter()
+        .map(|(left, top, right, bottom)| {
+            let (x, y) = (FRAME.0 as f32, FRAME.1 as f32);
+            (left + x, top + y, right + x, bottom + y)
+        })
         .collect()
 }
 
@@ -110,4 +167,55 @@ fn scheme_without_a_url_after_it_is_not_a_link() {
         let pdf = String::from_utf8_lossy(rendered.pdf()).into_owned();
         assert_eq!(pdf.matches("/Annot").count(), 0, "{text}");
     }
+}
+
+// リンクの範囲は、ページの上で、URLの文字がある所である。URLの前後の文字は、範囲に入らない。
+#[test]
+fn area_of_a_link_is_where_the_characters_of_the_url_are_on_the_page() {
+    let text = text_in(
+        (460, 200),
+        WritingMode::HorizontalTb,
+        "ああ\nあ http://example.com/a あ",
+    );
+    let expected = boxes_on_sheet(&text, "http://example.com/a");
+
+    let rendered = pdf_with(Object::Text(text));
+
+    assert_eq!(expected.len(), 1);
+    assert_edges(&areas_of(&rendered), &expected);
+    let (left, top, right, bottom) = expected[0];
+    assert!(left > 10. + 20. && top > 20. + 20., "{expected:?}");
+    assert!(right - left > 100. && bottom - top > 15., "{expected:?}");
+}
+
+// 折り返したURLのリンクは、行ごとに1つの範囲になる。どの範囲も、同じURLを開く。
+#[test]
+fn link_of_a_wrapped_url_has_one_area_for_each_line() {
+    let url = "http://example.com/abcdefghijklmnopqrstuvwxyz";
+    let text = text_in((200, 200), WritingMode::HorizontalTb, url);
+    let expected = boxes_on_sheet(&text, url);
+
+    let rendered = pdf_with(Object::Text(text));
+
+    assert!(expected.len() >= 2, "{expected:?}");
+    assert_edges(&areas_of(&rendered), &expected);
+    assert_eq!(urls_of(&rendered), vec![url; expected.len()]);
+}
+
+// 縦書きのテキストでも、URLの文字がある所がリンクになる。
+#[test]
+fn url_in_a_vertical_text_is_a_link_where_its_characters_are() {
+    let text = text_in(
+        (200, 380),
+        WritingMode::VerticalRl,
+        "あ http://example.com/a あ",
+    );
+    let expected = boxes_on_sheet(&text, "http://example.com/a");
+
+    let rendered = pdf_with(Object::Text(text));
+
+    assert_eq!(expected.len(), 1);
+    assert_edges(&areas_of(&rendered), &expected);
+    let (left, top, right, bottom) = expected[0];
+    assert!(bottom - top > (right - left) * 3., "{expected:?}");
 }
