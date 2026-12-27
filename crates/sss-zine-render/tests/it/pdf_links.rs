@@ -149,6 +149,18 @@ fn half_width_punctuation_at_the_end_of_a_url_is_not_in_the_url() {
     }
 }
 
+// URLの中の`http://`は、別のリンクにならない。URLに続けて書いた`http`の文字も、リンクにならない。
+#[test]
+fn http_inside_a_url_is_not_another_link() {
+    for text in [
+        "http://example.com/?to=http://example.com/b",
+        "http://example.com/http",
+        "https://example.com/https://",
+    ] {
+        assert_eq!(urls_of(&pdf_of(text)), [text], "{text}");
+    }
+}
+
 // `http://`や`https://`のあとにURLの文字がないものは、リンクにならない。URLのないテキストのPDFには、リンクがない。
 #[test]
 fn scheme_without_a_url_after_it_is_not_a_link() {
