@@ -39,6 +39,7 @@ mod geometry;
 mod horizontal;
 mod images;
 mod line_break;
+mod links;
 mod object;
 mod orientation;
 mod pdf;

@@ -5,7 +5,12 @@ use skia_safe::{
 };
 use sss_zine_document::{TextAlign, TextObject, WritingMode};
 
-use crate::{geometry::Geometry, horizontal, shaping, vertical_shaping};
+use crate::{
+    geometry::Geometry,
+    horizontal,
+    links::{self, Link},
+    shaping, vertical_shaping,
+};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Shadow {
@@ -108,6 +113,7 @@ pub struct TextLayout {
     spec: TextSpec,
     blobs: Vec<TextBlob>,
     geometry: Geometry,
+    links: Vec<Link>,
 }
 
 impl TextLayout {
@@ -125,10 +131,12 @@ impl TextLayout {
             WritingMode::HorizontalTb => horizontal::lay_out(&drawn, fonts, fallback_families),
             WritingMode::VerticalRl => vertical_shaping::lay_out(&drawn, fonts, fallback_families),
         };
+        let links = links::links_of(&spec.text, &geometry);
         Self {
             spec,
             blobs,
             geometry,
+            links,
         }
     }
 
@@ -156,7 +164,13 @@ impl TextLayout {
     ///
     /// It does not turn or mirror the characters, and it draws them fully opaque.
     /// [`draw_object`](crate::draw_object) does the rest.
+    ///
+    /// It also tells the canvas where the URLs of the text are. The canvas of a PDF makes
+    /// links of them, as [`render_sheet_pdf`](crate::render_sheet_pdf) tells. A canvas of pixels
+    /// does nothing with them.
     pub fn draw(&self, canvas: &Canvas, origin: (f32, f32)) {
-        shaping::paint(canvas, &self.blobs, Point::from(origin), &self.spec);
+        let origin = Point::from(origin);
+        shaping::paint(canvas, &self.blobs, origin, &self.spec);
+        links::annotate(canvas, &self.links, origin);
     }
 }
