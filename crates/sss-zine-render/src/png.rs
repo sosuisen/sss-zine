@@ -70,7 +70,7 @@ impl fmt::Debug for Rendered {
     }
 }
 
-/// A sheet could not be drawn as a PNG.
+/// A sheet could not be drawn as a PNG, or its save file could not be read for a PNG or a PDF.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum RenderError {
@@ -143,7 +143,7 @@ pub fn render_png(zine: &Path, scale: f32) -> Result<Rendered, RenderError> {
     render_sheet_png(&read_sheet(zine)?, scale)
 }
 
-fn read_sheet(zine: &Path) -> Result<Sheet, RenderError> {
+pub(crate) fn read_sheet(zine: &Path) -> Result<Sheet, RenderError> {
     let bytes = read_within(zine, MAX_SAVE_FILE_SIZE)?;
     read_zine(&bytes, MAX_SAVE_FILE_SIZE).map_err(RenderError::InvalidZine)
 }
