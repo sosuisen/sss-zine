@@ -4,16 +4,34 @@ use skia_safe::{Canvas, Data, Point, Rect};
 
 use crate::{geometry::Geometry, shaping::utf16_len};
 
+const SCHEMES: [&str; 2] = ["http://", "https://"];
+
 pub(crate) struct Link {
     url: Data,
     boxes: Vec<Rect>,
 }
 
+fn scheme_len(text: &str) -> Option<usize> {
+    SCHEMES
+        .iter()
+        .find(|scheme| text.starts_with(**scheme))
+        .map(|scheme| scheme.len())
+}
+
 fn url_ranges(text: &str) -> Vec<Range<usize>> {
-    text.find("http://")
-        .map(|start| start..text.len())
-        .into_iter()
-        .collect()
+    let mut ranges: Vec<Range<usize>> = Vec::new();
+    for (start, _) in text.match_indices("http") {
+        if ranges.last().is_some_and(|last| start < last.end) {
+            continue;
+        }
+        let Some(scheme) = scheme_len(&text[start..]) else {
+            continue;
+        };
+        let body = &text[start + scheme..];
+        let length = body.find(char::is_whitespace).unwrap_or(body.len());
+        ranges.push(start..start + scheme + length);
+    }
+    ranges
 }
 
 pub(crate) fn links_of(text: &str, geometry: &Geometry) -> Vec<Link> {
