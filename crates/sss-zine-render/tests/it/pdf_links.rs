@@ -46,3 +46,27 @@ fn part_that_starts_with_https_is_a_link_and_each_url_of_a_text_is_a_link() {
         ]
     );
 }
+
+// URLは、空白、全角文字、半角の閉じ括弧の手前で終わる。空白は、半角でも、全角でも、タブでも、改行でもよい。
+#[test]
+fn url_ends_before_a_blank_a_full_width_character_and_a_closing_bracket() {
+    for text in [
+        "http://example.com/a を見る",
+        "http://example.com/a\u{3000}を見る",
+        "http://example.com/a\tb",
+        "http://example.com/a\nb",
+        "http://example.com/aを見る",
+        "http://example.com/a。",
+        "http://example.com/a）",
+        "http://example.com/a」",
+        "http://example.com/aａ",
+        "http://example.com/aé",
+        "(http://example.com/a)",
+        "[http://example.com/a]",
+        "{http://example.com/a}",
+        "<http://example.com/a>",
+        "http://example.com/a)b",
+    ] {
+        assert_eq!(urls_of(&pdf_of(text)), ["http://example.com/a"], "{text}");
+    }
+}
