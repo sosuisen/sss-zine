@@ -7,6 +7,7 @@ use crate::{geometry::Geometry, shaping::utf16_len};
 const SCHEMES: [&str; 2] = ["http://", "https://"];
 
 const CLOSING_BRACKETS: [char; 4] = [')', ']', '}', '>'];
+const TRAILING_PUNCTUATION: [char; 6] = ['.', ',', ';', ':', '!', '?'];
 
 pub(crate) struct Link {
     url: Data,
@@ -34,8 +35,12 @@ fn url_ranges(text: &str) -> Vec<Range<usize>> {
             continue;
         };
         let body = &text[start + scheme..];
-        let length = body.find(ends_url).unwrap_or(body.len());
-        ranges.push(start..start + scheme + length);
+        let length = body[..body.find(ends_url).unwrap_or(body.len())]
+            .trim_end_matches(TRAILING_PUNCTUATION)
+            .len();
+        if length > 0 {
+            ranges.push(start..start + scheme + length);
+        }
     }
     ranges
 }
