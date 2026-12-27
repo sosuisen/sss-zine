@@ -85,9 +85,10 @@ pub fn render_pdf(zine: &Path) -> Result<RenderedPdf, RenderError> {
 /// default font, and [`RenderedPdf::missing_fonts`] names the font.
 ///
 /// A part of a text that starts with `http://` or `https://` is a link to that URL. The URL
-/// ends before a blank, before a character that is not ASCII, and before `)`, `]`, `}` or `>`.
-/// The characters `.`, `,`, `;`, `:`, `!` and `?` at its end are not in the URL. The link has
-/// one upright area for each line that the URL is in, and the look of the text does not change.
+/// ends before a blank, before a control character, before a character that is not ASCII, and
+/// before `)`, `]`, `}` or `>`. The characters `.`, `,`, `;`, `:`, `!` and `?` at its end are
+/// not in the URL. The link has one upright area for each line that the URL is in, and the
+/// look of the text does not change.
 ///
 /// The PDF holds no date and no title. The same sheet gives the same bytes when nothing else
 /// draws a text with the same font at that moment.
