@@ -131,6 +131,20 @@ fn url_ends_before_a_blank_a_full_width_character_and_a_closing_bracket() {
     }
 }
 
+// URLは、半角の引用符の手前でも終わる。引用符で囲んだURLのリンク先に、引用符は入らない。
+#[test]
+fn url_ends_before_a_half_width_quotation_mark() {
+    for text in [
+        "\"http://example.com/a\"",
+        "'http://example.com/a'",
+        "http://example.com/a\"b",
+        "http://example.com/a'b",
+        "<a href=\"http://example.com/a\">",
+    ] {
+        assert_eq!(urls_of(&pdf_of(text)), ["http://example.com/a"], "{text}");
+    }
+}
+
 // URLの末尾に並んだ半角の句読点は、URLに入らない。途中の句読点は、URLに入る。
 #[test]
 fn half_width_punctuation_at_the_end_of_a_url_is_not_in_the_url() {
