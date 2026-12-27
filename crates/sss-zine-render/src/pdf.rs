@@ -86,7 +86,7 @@ pub fn render_pdf(zine: &Path) -> Result<RenderedPdf, RenderError> {
 ///
 /// A part of a text that starts with `http://` or `https://` is a link to that URL. The URL
 /// ends before a blank, before a control character, before a character that is not ASCII, and
-/// before `)`, `]`, `}` or `>`. The characters `.`, `,`, `;`, `:`, `!` and `?` at its end are
+/// before `)`, `]`, `}`, `>`, `"` or `'`. The characters `.`, `,`, `;`, `:`, `!` and `?` at its end are
 /// not in the URL. The link has one upright area for each line that the URL is in, and the
 /// look of the text does not change.
 ///
