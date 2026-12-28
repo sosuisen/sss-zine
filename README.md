@@ -18,6 +18,8 @@ I think sss-zine is a small part of that tradition.
 I made it mainly to make the pages of a zine, a small booklet that a person makes on their own.
 I think it is also useful for layout work in general.
 
+<a href="images/sss-zine_en.png"><img src="images/sss-zine_en.png" alt="The window of sss-zine" width="360"></a>
+
 ## Default drawing functions
 
 A new sss-zine has no drawing function. Each release has the file `drawing-functions.zip` with the default ones.
