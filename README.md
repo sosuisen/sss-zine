@@ -9,7 +9,7 @@ sss-zine is a simple layout tool for people who draw.
 - You can make shapes with drawing functions.
 
 I like to put geometric artwork in my compositions.
-That is why you can freely add your own drawing functions to the tool.
+That is why you can freely add your own drawing functions to the tool. You can make a drawing function from [this template](https://github.com/sosuisen/drawing-function-template/).
 
 A drawing function is a program. It takes values such as a radius, an angle, and a number of repeats, and it draws a shape from them.
 Since the 1960s, people have used this way of making shapes from parameters to make works with computer graphics.
