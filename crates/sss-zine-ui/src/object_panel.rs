@@ -664,7 +664,7 @@ fn item_lines(((opacity, blend), delete): ((Opacity, BlendMode), Element), name:
                         .width(Size::flex(1.))
                         .max_lines(1)
                         .font_size(LOOK_LINE_FONT_SIZE)
-                        .text(format!("{}% {}", opacity.get(), blend_name(blend))),
+                        .text(format!("{} {}%", blend_name(blend), opacity.get())),
                 )
                 .child(delete),
         )
