@@ -254,7 +254,7 @@ fn typing_in_the_angle_field_does_not_change_the_selected_text() {
     replace(&mut runner, ANGLE, "40");
 
     assert_eq!(input(&runner, ANGLE).text, "40");
-    assert_eq!(line_texts(&runner, 0), ["100% 通常", "HHHH"]);
+    assert_eq!(line_texts(&runner, 0), ["通常 100%", "HHHH"]);
 }
 
 // 開いた直後の台紙で、角度の欄に打っただけでは「保存」は押せないままで、Enterで欄を離れると、保存していない変更になり、「保存」を押せるようになる。
