@@ -106,7 +106,7 @@ fn opacity_field_shows_the_opacity_of_the_selected_object() {
     assert_eq!((upper.text.as_str(), lower.text.as_str()), ("35", "100"));
 }
 
-// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「40% 通常」になる。
+// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「通常 40%」になる。
 #[test]
 fn typed_opacity_is_given_to_the_selected_object() {
     let dir = TempDir::new().unwrap();
