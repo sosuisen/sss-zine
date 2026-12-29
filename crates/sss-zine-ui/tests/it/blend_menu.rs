@@ -291,8 +291,8 @@ fn chosen_blend_mode_is_given_to_the_selected_object() {
     assert_near_color(over_lower, screen(LOWER), "over the lower");
     assert_near_color(over_back, screen(BACK), "over the back");
     assert_eq!(blend_menu(&runner).shown, "スクリーン");
-    assert_eq!(line_texts(&runner, 0)[0], "100% スクリーン");
-    assert_eq!(line_texts(&runner, 1)[0], "100% 通常");
+    assert_eq!(line_texts(&runner, 0)[0], "スクリーン 100%");
+    assert_eq!(line_texts(&runner, 1)[0], "通常 100%");
     assert!(rows(&runner).is_empty());
 }
 
@@ -496,7 +496,7 @@ fn keys_choose_a_blend_mode_and_bring_the_focus_back_to_the_menu() {
 
         assert!(rows(&runner).is_empty(), "{key:?}");
         assert_eq!(blend_menu(&runner).shown, "スクリーン", "{key:?}");
-        assert_eq!(line_texts(&runner, 0)[0], "100% スクリーン", "{key:?}");
+        assert_eq!(line_texts(&runner, 0)[0], "スクリーン 100%", "{key:?}");
         assert_eq!(
             keyboard::focused_role(&mut runner),
             Some(AccessibilityRole::ComboBox),
